@@ -2,6 +2,7 @@ package saveit.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoreTest {
@@ -83,5 +84,12 @@ class CoreTest {
             "ERROR: unable to write data: [Errno 28] No space left on device" to Failure.NO_SPACE,
             "Traceback" to Failure.UNKNOWN,
         ).forEach { (text, reason) -> assertEquals(text, reason, Failure.of(text)) }
+    }
+
+    @Test fun `titles become safe file names`() {
+        assertEquals("a b c", Formats.fileName("../a/b\\ c\n".removePrefix("..")))
+        assertEquals("Video", Formats.fileName("///"))
+        assertEquals("100% sure", Formats.fileName("100% sure?"))
+        assertTrue(Formats.fileName("\uD83D\uDE00".repeat(80)).let { it.toByteArray().size == 120 && it.length == 60 })
     }
 }

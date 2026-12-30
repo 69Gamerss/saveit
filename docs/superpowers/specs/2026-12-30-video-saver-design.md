@@ -18,6 +18,9 @@ Out of scope for version 1: scheduled downloads, a built-in player, iPhone, DRM 
 - playlists, model, pornstar, user and channel pages, with a list to pick from before anything downloads
 - every quality the site offers
 
+The site refuses the engine's request for a video page on phones. The app reads that page itself and gives the engine the
+address of the video.
+
 Limits the app cannot remove: deleted or disabled videos, paid videos the account has not bought, and networks or
 countries where the site is blocked. Each gets its own plain message.
 

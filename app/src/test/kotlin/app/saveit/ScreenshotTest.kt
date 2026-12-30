@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -45,6 +46,7 @@ import saveit.core.ListedVideo
 abstract class Screenshots(private val look: String) {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
+    @After fun finish() = finishQueues()
 
     private fun shoot(name: String, settle: Long = 600, before: () -> Unit = {}, after: Long = settle, content: @Composable () -> Unit) {
         when (look) { "dark" -> RuntimeEnvironment.setQualifiers("+night"); "large" -> RuntimeEnvironment.setFontScale(1.6f) }

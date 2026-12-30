@@ -4,9 +4,14 @@ import android.content.Context
 import android.net.Uri
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.robolectric.RuntimeEnvironment
 import saveit.core.ListPage
 import saveit.core.ListedVideo
@@ -30,16 +35,33 @@ class FakeBackend : Backend {
     override fun delete(file: Uri) { deleted += file }
 }
 
+private val queues = mutableListOf<Pair<Downloads, Job>>()
+
+/** The queue works on its own threads and saves at the end. Call this before its folder is deleted. */
+fun finishQueues() = runBlocking {
+    queues.forEach { (downloads, job) ->
+        // Some tests replace the shown list, so stop the work and not only what is shown.
+        stopped.set(true)
+        downloads.all.value.filter(Download::active).forEach { downloads.cancel(it.id) }
+        withTimeout(10_000) { job.children.forEach { it.join() } }
+    }
+    queues.clear()
+    stopped.set(false)
+}
+private val stopped = AtomicBoolean()
+
 fun model(backend: FakeBackend = FakeBackend(), folder: File, items: List<Download> = emptyList()): MainViewModel {
     val history = File(folder, "h.json")
+    val job = SupervisorJob()
     val downloads = Downloads(history, File(folder, "w"), { item, into, cancelled, progress ->
         items.find { it.id == item.id }?.let { wanted ->
             progress(wanted.progress)
             wanted.failure?.let { throw EngineException(it, "report") }
-            while (wanted.status == Status.RUNNING && !cancelled()) Thread.sleep(10)
+            while (wanted.status == Status.RUNNING && !cancelled() && !stopped.get()) Thread.sleep(10)
         }
         into.mkdirs(); File(into, "a.mp4").apply { writeText("x") }
-    }, { _, _, _ -> "content://x/1" }, CoroutineScope(Dispatchers.Default))
+    }, { _, _, _ -> "content://x/1" }, CoroutineScope(job + Dispatchers.Default))
+    queues += downloads to job
     if (items.isNotEmpty()) downloads.add(items)
     return MainViewModel(downloads, backend, RuntimeEnvironment.getApplication().getSharedPreferences("s", Context.MODE_PRIVATE), Dispatchers.Unconfined as CoroutineDispatcher)
 }

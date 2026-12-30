@@ -16,6 +16,7 @@ import saveit.core.ListedVideo
 @Config(sdk = [36], application = android.app.Application::class)
 class MainViewModelTest {
     @get:Rule val folder = TemporaryFolder()
+    @org.junit.After fun finish() = finishQueues()
     private val backend = FakeBackend()
     private val model by lazy { model(backend, folder.root) }
     private fun videos(vararg ids: String) = ids.map { ListedVideo("https://www.pornhub.com/view_video.php?viewkey=$it", it) }

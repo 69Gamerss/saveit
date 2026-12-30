@@ -38,11 +38,13 @@ class Engine(private val context: Context, private val vault: CookieVault) {
     )
 
     /** Downloads into [folder], which has to be empty, and returns the finished file. */
-    fun download(id: String, url: String, part: Int?, choice: Choice, folder: File, onProgress: (Float) -> Unit): File {
+    fun download(id: String, url: String, part: Int?, choice: Choice, folder: File, title: String? = null, headers: Map<String, String> = emptyMap(), onProgress: (Float) -> Unit): File {
         folder.mkdirs()
-        val options = Formats.options(choice) + listOf(
+        // A direct address does not know the title, so it comes from the page.
+        val name = title?.let { Formats.fileName(it).replace("%", "%%") } ?: "%(title).80B [%(id).40B]"
+        val options = Formats.options(choice) + headers.flatMap { listOf("--add-headers", "${it.key}:${it.value}") } + listOf(
             "--no-playlist", "--playlist-items", "${part ?: 1}", "--no-mtime", "--newline", "--retries", "5",
-            "-o", "${folder.path}/%(title).80B [%(id).40B].%(ext)s",
+            "-o", "${folder.path}/$name.%(ext)s",
         )
         run(url, id, options, { percent -> if (percent >= 0) onProgress(percent / 100) })
         return folder.listFiles().orEmpty().filter { it.extension !in UNFINISHED }.maxByOrNull(File::length)

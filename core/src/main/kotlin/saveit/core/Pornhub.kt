@@ -4,7 +4,6 @@ import java.net.URI
 import java.net.URISyntaxException
 
 sealed interface PornhubLink {
-    /** The engine reads this address itself. */
     data class Video(val url: String) : PornhubLink
     data class Gif(val id: String, val url: String) : PornhubLink
     data class Playlist(val id: String, val url: String) : PornhubLink
@@ -21,7 +20,7 @@ data class ListedVideo(val url: String, val title: String, val part: Int? = null
 /** @property next address of the next part, null at the end */
 data class ListPage(val videos: List<ListedVideo>, val next: String?)
 
-/** Understands Pornhub addresses and the pages that yt-dlp cannot read: playlists, profiles and GIFs. */
+/** Understands Pornhub addresses and its pages. yt-dlp cannot read the lists, and is refused the video pages on phones. */
 object Pornhub {
     private val DOMAINS = listOf("pornhub.com", "pornhub.net", "pornhub.org", "pornhubpremium.com")
     private val PROFILES = setOf("model", "pornstar", "users", "channels")
@@ -84,6 +83,22 @@ object Pornhub {
     /** Address of the moving picture as MP4, to be asked for with the page as referrer. The page also holds related GIFs, so the number has to match. */
     fun gifFile(link: PornhubLink.Gif, html: String): String? =
         Regex("""https://[\w.-]+\.phncdn\.com/[^"'\s\\<>]*/${link.id}a?\.mp4[^"'\s\\<>]*""").find(html)?.value?.let(::unescape)
+
+    fun title(html: String): String? = Regex("""<meta\b[^>]*\bname="twitter:title"[^>]*\bcontent="([^"]+)"""").find(html)?.groupValues?.get(1)?.let(::unescape)
+
+    fun isVideoServer(address: String): Boolean {
+        val uri = try { URI(address) } catch (_: URISyntaxException) { return false }
+        val host = uri.host?.lowercase() ?: return false
+        return uri.scheme == "https" && (host.endsWith(".phncdn.com") || DOMAINS.any { host.endsWith(".$it") })
+    }
+
+    /** For a page that arrived but holds no video. */
+    fun whyNoVideo(html: String): Failure = when {
+        Regex("""class=["']geoBlocked["']|>\s*This content is unavailable in your country""").containsMatchIn(html) -> Failure.BLOCKED
+        Regex("""\bid=["']lockedPlayer""").containsMatchIn(html) -> Failure.SIGN_IN
+        Regex("""class=["'](?:[^"']*\s)?(?:removed|userMessageSection|noVideo)[\s"']""").containsMatchIn(html) -> Failure.GONE
+        else -> Failure.SITE_CHANGED
+    }
 
     private fun videos(html: String, page: String): List<ListedVideo> {
         val home = page.split('/').take(3).joinToString("/")

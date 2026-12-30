@@ -18,6 +18,13 @@ object Formats {
         NAMES.minBy { kotlin.math.abs(it - lines) }.takeIf { kotlin.math.abs(it - lines) <= it / 10 } ?: lines
     }.distinct().sortedDescending()
 
+    /** Safe as a file name on every phone storage, and short enough in UTF-8. */
+    fun fileName(title: String): String {
+        var name = title.replace(Regex("""[\p{Cntrl}/\\:*?"<>|]+"""), " ").replace(Regex("""\s+"""), " ").trim().trimStart('.')
+        while (name.toByteArray().size > 120) name = name.substring(0, name.offsetByCodePoints(name.length, -1))
+        return name.trim().ifEmpty { "Video" }
+    }
+
     /** Options for yt-dlp. "res" is the shorter side there too. H.264 and AAC play on every phone. */
     fun options(choice: Choice): List<String> = when (choice) {
         is Choice.Video -> listOf(

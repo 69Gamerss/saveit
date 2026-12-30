@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import saveit.core.Failure
 
 class VisitTest {
     private class Answer(url: String, val code: Int, val headers: Map<String, String>) : HttpURLConnection(URL(url)) {
@@ -43,5 +44,13 @@ class VisitTest {
         assertThrows(IOException::class.java) { visit(mapOf(home to (301 to mapOf("Location" to "http://www.pornhub.com/a")))).page(home) }
         assertNull(asked.find { it.url.protocol == "http" })
         assertThrows(IOException::class.java) { visit(mapOf(home to (301 to mapOf("Location" to "/a")))).page(home) }
+    }
+
+    @Test fun `turned away once is tried again, twice is a block`() {
+        val codes = ArrayDeque(listOf(403, 200, 429, 403))
+        fun visit() = Visit(null, pause = 0) { Answer(it, codes.removeFirst(), emptyMap()) }
+        assertEquals("page", visit().page("https://www.pornhub.com/a"))
+        assertEquals(Failure.BLOCKED, assertThrows(EngineException::class.java) { visit().page("https://www.pornhub.com/a") }.failure)
+        assertEquals(0, codes.size)
     }
 }

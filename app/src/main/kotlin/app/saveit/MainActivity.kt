@@ -17,6 +17,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
+import saveit.core.Pornhub
 import saveit.core.PornhubLink
 
 class MainActivity : ComponentActivity() {
@@ -73,7 +74,10 @@ class MainActivity : ComponentActivity() {
 }
 
 private class RealBackend(private val app: App) : Backend {
-    override fun details(url: String) = app.engine.details(url)
+    override fun details(url: String) = when (val link = Pornhub.parse(url)) {
+        is PornhubLink.Video -> PornhubVideo.read(link, app.vault.header(Site.PORNHUB)).details
+        else -> app.engine.details(url)
+    }
     override fun look(url: String, from: Int) = app.engine.look(url, from)
     override fun list(link: PornhubLink): () -> saveit.core.ListPage? = PornhubList(link, app.vault.header(Site.PORNHUB))::more
     override fun engineVersion() = app.engine.version()

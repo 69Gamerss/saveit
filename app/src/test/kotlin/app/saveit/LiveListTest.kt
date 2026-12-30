@@ -7,6 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import saveit.core.Choice
 import saveit.core.ListedVideo
 import saveit.core.Pornhub
 import saveit.core.PornhubLink
@@ -29,6 +30,17 @@ class LiveListTest {
     @Test fun moved() = parts("users/zoe_ph")
     @Test fun pornstar() = parts("pornstar/liz-vicious")
     @Test fun channel() = parts("channels/povd")
+    @Test fun videos() {
+        val list = PornhubList(Pornhub.parse("https://www.pornhub.com/playlist/340178451")!!, null).more()!!.videos.take(4)
+        val out = java.io.File("build/live-media.txt").apply { parentFile!!.mkdirs(); writeText("") }
+        for (it in list) {
+            val video = PornhubVideo.read(Pornhub.parse(it.url) as PornhubLink.Video, null)
+            println("LIVE video: ${video.details.qualities}, ${video.details.seconds} s, title ${video.details.title.isNotBlank()}, picture ${video.details.thumbnail != null}")
+            out.appendText(listOf(Choice.Video(null), Choice.Video(480)).joinToString("") { c -> video.media(c).let { m -> "${m.lines} ${m.address}\n" } })
+            assertTrue(video.details.qualities.isNotEmpty())
+        }
+    }
+
     @Test fun gif() {
         val visit = Visit(null)
         val link = Pornhub.parse("https://www.pornhub.com" + Regex("""/gif/\d+""").find(visit.page("https://www.pornhub.com/gifs"))!!.value) as PornhubLink.Gif

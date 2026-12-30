@@ -69,7 +69,7 @@ object PornhubGif {
 }
 
 /** One visit to the site. Follows redirects itself, so that cookies are checked against every host on the way. */
-internal class Visit(signIn: String?, private val connect: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }) {
+internal class Visit(signIn: String?, private val pause: Long = 3000, private val connect: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }) {
     private val cookies = linkedMapOf<String, String>()
     var arrived = ""; private set
 
@@ -84,6 +84,7 @@ internal class Visit(signIn: String?, private val connect: (String) -> HttpURLCo
 
     fun open(address: String, referrer: String? = null): HttpURLConnection {
         var current = address
+        var patient = true
         repeat(MOST_REDIRECTS) {
             if (!current.startsWith("https://")) throw IOException("Not a secure address")
             val own = Site.of(current) == Site.PORNHUB
@@ -109,7 +110,14 @@ internal class Visit(signIn: String?, private val connect: (String) -> HttpURLCo
                     connection.disconnect()
                 }
                 404, 410 -> throw EngineException(Failure.GONE, "Answer $code")
-                403, 429, 451 -> throw EngineException(Failure.BLOCKED, "Answer $code")
+                // The site turns away quick visits for a moment. Waiting once is enough to tell that from a real block.
+                403, 429 -> {
+                    connection.disconnect()
+                    if (!patient) throw EngineException(Failure.BLOCKED, "Answer $code")
+                    patient = false
+                    Thread.sleep(pause)
+                }
+                451 -> throw EngineException(Failure.BLOCKED, "Answer $code")
                 else -> throw IOException("Answer $code")
             }
         }
