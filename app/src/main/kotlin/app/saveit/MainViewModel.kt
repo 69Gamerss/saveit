@@ -172,11 +172,27 @@ class MainViewModel(
     companion object {
         private const val HIDE = "hide"
         private const val ENGINE_CHECKED = "engine checked"
-        private val LINK = Regex("""https?://\S+""")
-        /** For public problem reports: which site is fine, which video is private. */
+        private val EXTRACTOR = Regex("""ERROR: \[([A-Za-z0-9]+(?::[A-Za-z0-9]+)*)] """)
+        private val STATUS = Regex("""\b(?:HTTP Error|Answer) (\d{3})\b""")
+        private val KNOWN = listOf(
+            "Cannot parse data", "Unable to extract", "No video formats found", "Unsupported URL", "Unable to download webpage",
+            "Unable to download JSON metadata", "Requested format is not available", "No video found", "empty media response",
+            "Unreadable answer", "Finished without a file", "No GIF file in page", "timed out", "ffmpeg", "Postprocessing",
+        )
+
+        /**
+         * For public problem reports. Built only from facts known to be harmless, never by masking the raw text:
+         * that can hold video names, user names and links in any form.
+         */
         fun publicReport(url: String, report: String, version: String?): String {
-            val host = runCatching { java.net.URI(url).host }.getOrNull()
-            return "Site: $host\nEngine: $version\n" + LINK.replace(report, "[link]").replace(Regex("""(\[[\w:]+]) \S+:"""), "$1 [video]:")
+            // The front of a host can be a user name, as in name.example.com.
+            val site = runCatching { java.net.URI(url).host }.getOrNull()?.split('.')?.takeLast(2)?.joinToString(".")
+            return listOfNotNull(
+                "Site: $site", "Engine: $version", "Problem: ${Failure.of(report)}",
+                EXTRACTOR.find(report)?.let { "Reader: ${it.groupValues[1]}" },
+                STATUS.find(report)?.let { "Answer: ${it.groupValues[1]}" },
+                KNOWN.filter { it in report }.takeIf { it.isNotEmpty() }?.let { "Details: ${it.joinToString()}" },
+            ).joinToString("\n")
         }
     }
 }

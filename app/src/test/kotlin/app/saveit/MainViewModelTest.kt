@@ -71,7 +71,11 @@ class MainViewModelTest {
     @Test fun `public report names no video`() {
         val report = MainViewModel.publicReport("https://www.facebook.com/secretname/videos/99", "ERROR: [facebook] 99887: Cannot parse data; see https://github.com/x?q=99887", "2026.12.12")
         assertFalse(report.contains("99887") || report.contains("secretname"))
-        assertTrue(report.contains("www.facebook.com") && report.contains("Cannot parse data"))
+        assertTrue(report.contains("Site: facebook.com") && report.contains("Reader: facebook") && report.contains("Cannot parse data"))
+        val raw = "ERROR: [some-site] secretid: Private title by secretname; HTTP Error 403: Forbidden secretname.example.com/secretid"
+        val other = MainViewModel.publicReport("https://secretname.example.com/secretid?u=secretname", raw, null)
+        assertFalse(other, other.contains("secret") || other.contains("Private"))
+        assertTrue(other.contains("Answer: 403"))
     }
 
     @Test fun `only hidden files are deleted with their entry`() {
