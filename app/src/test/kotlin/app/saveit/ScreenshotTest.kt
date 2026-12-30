@@ -1,12 +1,30 @@
 package app.saveit
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -28,13 +46,13 @@ class ScreenshotTest(private val look: String) {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
 
-    private fun shoot(name: String, settle: Long = 600, before: () -> Unit = {}, content: @Composable () -> Unit) {
+    private fun shoot(name: String, settle: Long = 600, before: () -> Unit = {}, after: Long = settle, content: @Composable () -> Unit) {
         when (look) { "dark" -> RuntimeEnvironment.setQualifiers("+night"); "large" -> RuntimeEnvironment.setFontScale(1.6f) }
         compose.mainClock.autoAdvance = false
         compose.setContent { SaveItTheme(content) }
         compose.mainClock.advanceTimeBy(settle)
         before()
-        compose.mainClock.advanceTimeBy(settle)
+        compose.mainClock.advanceTimeBy(after)
         compose.onRoot().captureRoboImage("build/screens/$name-$look.png")
     }
 
@@ -43,26 +61,116 @@ class ScreenshotTest(private val look: String) {
 
     @Test fun empty() { val m = model(folder = folder.root); val u = updates(); shoot("empty") { SaveItApp(m, u, noActions) } }
 
-    @Test fun downloads() {
-        val m = model(folder = folder.root, items = listOf(
-            item("Harbour at sunset", Status.DONE), item("Late set, live from the roof", Status.DONE, choice = Choice.Audio),
-            item("Private clip", Status.DONE, hidden = true), item("Street food tour with a title long enough to need a second line here", Status.FAILED, Failure.SIGN_IN),
-        ))
-        Thread.sleep(700)
-        m.downloads.add(listOf(item("Waiting for its turn", Status.WAITING)).map { it.copy(url = "x") })
-        val u = updates(); shoot("downloads") { SaveItApp(m, u, noActions) }
+    private val finished = listOf(
+        item("Harbour at sunset", Status.DONE), item("Late set, live from the roof", Status.DONE, choice = Choice.Audio),
+        item("Private clip", Status.DONE, hidden = true), item("Street food tour with a title long enough to need a second line here", Status.FAILED, Failure.SIGN_IN)
+            .copy(url = "https://www.instagram.com/p/1"),
+    )
+
+    private fun history(vararg extra: Download): MainViewModel {
+        val list = extra.toList() + finished
+        return model(folder = folder.root, items = list).also { m ->
+            // The queue works on its own threads. Two run at a time, so wait until each item is where it should be.
+            val end = System.currentTimeMillis() + 5000
+            while (m.downloads.all.value.zip(list).any { (now, wanted) -> now.status != wanted.status || now.status == Status.RUNNING && now.progress != wanted.progress } && System.currentTimeMillis() < end) Thread.sleep(20)
+        }
     }
+
+    @Test fun downloads() { val m = history(); val u = updates(); shoot("downloads") { SaveItApp(m, u, noActions) } }
+
+    /** One runs and stays running, so the other place in the queue finishes the rest. */
+    @Test fun running() {
+        val m = history(item("Two hours of rain on a tin roof", Status.RUNNING, progress = .64f)); val u = updates()
+        shoot("running") { SaveItApp(m, u, noActions) }
+        m.downloads.all.value.filter(Download::active).forEach { m.downloads.cancel(it.id) }
+    }
+
+    @Test fun mixed() {
+        val m = history()
+        val more = listOf(
+            item("Two hours of rain on a tin roof", Status.RUNNING, progress = .64f), item("Interview, part two", Status.RUNNING, progress = .27f, choice = Choice.Audio),
+            item("Waiting for its turn", Status.WAITING), item("Stopped halfway", Status.CANCELLED),
+        )
+        queue(m, more); val u = updates()
+        shoot("mixed") { SaveItApp(m, u, noActions) }
+    }
+
+    /** Presentation only: puts items on the list as they are, without the queue. */
+    @Suppress("UNCHECKED_CAST")
+    private fun queue(m: MainViewModel, items: List<Download>, only: Boolean = false) {
+        val field = Downloads::class.java.getDeclaredField("items").apply { isAccessible = true }
+        (field.get(m.downloads) as kotlinx.coroutines.flow.MutableStateFlow<List<Download>>).value = if (only) items else items + m.downloads.all.value
+    }
+
+    @Test fun scrolled() {
+        val m = history(); queue(m, List(6) { item("Earlier video ${it + 1}", Status.DONE) }); val u = updates()
+        shoot("scrolled", before = { compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) } }) { SaveItApp(m, u, noActions) }
+    }
+
+    /** Halfway through the moment when the colour draws back into the tile. */
+    @Test fun settling() {
+        val m = model(folder = folder.root); val u = updates()
+        val going = item("Harbour at sunset", Status.RUNNING, progress = .97f); queue(m, listOf(going))
+        shoot("settling", before = { queue(m, listOf(going.copy(status = Status.DONE, progress = 1f)), only = true); compose.mainClock.advanceTimeBy(300) }, after = 0) { SaveItApp(m, u, noActions) }
+    }
+
+    @Test fun typed() {
+        val m = history(); val u = updates()
+        shoot("typed", before = { compose.onNodeWithText("Video link").performTextInput("https://www.tiktok.com/@harbour/video/7301") }) { SaveItApp(m, u, noActions) }
+    }
+
+    @Test fun icon() = shoot("icon") {
+        Box(Modifier.size(144.dp).clip(CircleShape).background(colorResource(R.color.icon))) { Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(144.dp).scale(1.5f)) }
+    }
+
+    @Test fun narrow() {
+        RuntimeEnvironment.setQualifiers("+w320dp-h640dp")
+        val m = history(); queue(m, listOf(item("Private and still on its way", Status.RUNNING, progress = .8f, hidden = true))); val u = updates()
+        shoot("narrow") { SaveItApp(m, u, noActions) }
+    }
+
+    @Test fun wide() {
+        RuntimeEnvironment.setQualifiers("+w900dp-h500dp-land")
+        val m = history(); val u = updates(); shoot("wide") { SaveItApp(m, u, noActions) }
+    }
+
+    @Test fun noLink() { val m = model(folder = folder.root); m.open("no link here"); val u = updates(); shoot("no-link") { SaveItApp(m, u, noActions) } }
+
+    @Test fun deleting() {
+        val m = history(); val u = updates()
+        shoot("deleting", before = { compose.onAllNodesWithContentDescription("Remove")[2].performClick() }) { SaveItApp(m, u, noActions) }
+    }
+
+    private fun openSettings() { compose.onNodeWithContentDescription("Settings").performClick() }
 
     @Test fun settings() {
         val m = model(FakeBackend().apply { signed += Site.INSTAGRAM }, folder.root); val u = updates()
-        shoot("settings", before = { compose.onNodeWithContentDescription("Settings").performClick() }) { SaveItApp(m, u, noActions) }
+        shoot("settings", before = ::openSettings) { SaveItApp(m, u, noActions) }
     }
 
-    private fun sheet(name: String, sheet: Sheet) { val m = model(folder = folder.root); shoot(name) { Surface { Column { SheetContent(sheet, m, noActions) } } } }
+    @Test fun settingsUpdates() {
+        val m = model(folder = folder.root)
+        RuntimeEnvironment.getApplication().getSharedPreferences("u", android.content.Context.MODE_PRIVATE).edit().putString("latest", "1.1").putLong("checked", System.currentTimeMillis()).commit()
+        val u = updates()
+        shoot("settings-updates", before = {
+            openSettings(); compose.mainClock.autoAdvance = true
+            repeat(3) { compose.onNode(hasScrollAction()).performTouchInput { swipeUp() } }
+        }) { SaveItApp(m, u, noActions) }
+    }
+
+    @Test fun signInBar() = shoot("sign-in-bar") { Surface { Column { SignInBar("www.instagram.com", {}, {}); SignInBar("login.a-very-long-name-that-does-not-fit.accounts.example.com", {}, {}) } } }
+
+    private fun sheet(name: String, sheet: Sheet) { val m = model(folder = folder.root); shoot(name) { Surface { SheetContent(sheet, m, noActions) } } }
     @Test fun pick() = sheet("pick", Sheet.Pick("https://a.com", VideoDetails("A walk along the harbour at sunset", null, 61, listOf(1080, 720, 480, 240))))
     @Test fun many() = sheet("many", Sheet.PickMany("https://a.com", (1..36).map { ListedVideo("u$it", "Video number $it in this playlist") }, true))
     @Test fun signIn() = sheet("sign-in-needed", Sheet.Failed("https://www.instagram.com/p/1", Failure.SIGN_IN, ""))
     @Test fun changed() = sheet("site-changed", Sheet.Failed("https://www.facebook.com/1", Failure.SITE_CHANGED, ""))
+    @Test fun gone() = sheet("gone", Sheet.Failed("https://www.facebook.com/1", Failure.GONE, ""))
+    @Test fun pickHidden() {
+        val m = model(folder = folder.root).apply { changeHideNew(true) }
+        shoot("pick-hidden") { Surface { SheetContent(Sheet.Pick("https://a.com", VideoDetails("A walk along the harbour at sunset", null, 61, listOf(2160, 1440, 1080, 720, 480))), m, noActions) } }
+        m.changeHideNew(false)
+    }
     @Test fun reading() = sheet("reading", Sheet.Reading("https://a.com"))
 
     companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}") fun looks() = listOf("light", "dark", "large") }

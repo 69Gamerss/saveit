@@ -1,9 +1,20 @@
 # SaveIt design
 
-Mode: Operate. Restrained Material 3 utility for people who want one video saved and then leave.
+Mode: Operate. **The block fills with colour.** A download is a block that fills from edge to edge as data arrives. When
+it is saved, the colour shrinks into the tile at its start. Nothing else in the app shows progress another way.
 
-- Color: one petrol accent on a faintly cool surface, light and dark, in `Theme.kt`. Red only for failures.
-- Type: system font, Material scale. Shape: Material defaults.
-- No thumbnails, since the list may be seen by others. Notifications show a count, never titles.
-- One main action per view. Every failure says what happened and offers the next step.
-- Touch targets are at least 48dp. Layouts hold at 1.6x text.
+- **Colour says what a thing is.** Citron: video, and the paste field. Sky: audio. Lilac: hidden. Red: failures only.
+  Everything else is ink navy on a cool pale ground, or the reverse in the dark. Tokens in `Theme.kt`; take format colours
+  from `LocalFormats`, never as hex in a screen. `fill` is for tiles, `wash` for colour behind ordinary text. No dynamic colour, since the colours carry meaning.
+- **Shape says it too.** Video tile: wide rounded block. Audio tile: circle. A hidden file shows a crossed-out eye.
+  Colour is never the only sign.
+- **Lists are segmented groups** (`Segment`): 24dp outer corners, 6dp inner ones, 2dp apart. No dividers, no nested cards,
+  no shadows. Buttons are pills.
+- **Type:** the phone's own font, heavy for headings and numbers, regular for text. Scale in `Theme.kt`.
+- **Icons:** own set in `res/drawable`, 24dp, 2dp round strokes. The mark is a play triangle that points down onto a tray.
+  No site logos: sites get their first letter.
+- **Motion:** the fill, its shrink into the tile, and one short slide between pages. All of it follows the phone's
+  "remove animations" setting.
+- **Discreet:** no thumbnails, since others may see the list. Notifications show a count, never titles.
+- One main action per view, in ink (citron in the dark). A failed download carries its next step on the card.
+- Targets are at least 48dp. Layouts hold at 1.6x text and 320dp. From 720dp the paste panel stands beside the list.
