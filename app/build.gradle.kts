@@ -12,13 +12,13 @@ val signing = Properties().apply {
 }
 
 android {
-    namespace = "app.videosaver"
+    namespace = "app.saveit"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "app.videosaver"
+        applicationId = "io.github.x69gamerss.saveit"
         minSdk = 29
         targetSdk = 37
         versionCode = 1
@@ -84,6 +84,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
 
     implementation("androidx.lifecycle:lifecycle-service:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 

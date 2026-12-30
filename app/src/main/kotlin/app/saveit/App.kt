@@ -1,0 +1,38 @@
+package app.saveit
+
+import android.app.Application
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import saveit.core.Pornhub
+import saveit.core.PornhubLink
+
+class App : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val vault by lazy { CookieVault(this) }
+    val engine by lazy { Engine(this, vault) }
+    val saver by lazy { MediaSaver(this) }
+    val downloads by lazy {
+        Downloads(
+            history = File(noBackupFilesDir, "downloads.json"), work = File(noBackupFilesDir, "work"), scope = scope,
+            fetcher = { item, folder, cancelled, onProgress ->
+                when (val link = Pornhub.parse(item.url)) {
+                    is PornhubLink.Gif -> PornhubGif.download(link, folder, cancelled, onProgress)
+                    is PornhubLink.Video -> engine.download(item.id, link.url, item.choice, folder, onProgress)
+                    else -> engine.download(item.id, item.url, item.choice, folder, onProgress)
+                }
+            },
+            keeper = { file, audio, hide -> saver.save(file, audio, hide).toString() },
+            stop = { engine.cancel(it) },
+            onStart = { ContextCompat.startForegroundService(this, Intent(this, DownloadService::class.java)) },
+        )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        vault.deleteLeftovers()
+    }
+}

@@ -1,6 +1,6 @@
-# Video saver for Android: design
+# SaveIt for Android: design
 
-Working name "Video Saver". The final name and application id are agreed with the owner before the first release.
+Name: SaveIt. Application id: io.github.x69gamerss.saveit. English only. For anyone who finds it on GitHub.
 
 ## Goal
 
@@ -60,8 +60,8 @@ no thumbnails in notifications. Uninstalling the app deletes them, and the switc
 ## Updates
 
 - App: same method as CleanShare. Checks package name, higher version code and same signing key before installing.
-- Engine: once a day and by button. Downloads yt-dlp from its GitHub release, checks it against the published
-  SHA2-256SUMS, runs `--version`, and keeps the previous copy if anything fails.
+- Engine: once a day and by button. Downloads yt-dlp from its GitHub release, checks the signature of its
+  SHA2-256SUMS against the key shipped in the app, then the checksum, runs `--version`, and keeps the previous copy if anything fails.
 
 ## Errors
 

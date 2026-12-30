@@ -1,0 +1,83 @@
+package app.saveit
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import java.io.File
+import saveit.core.PornhubLink
+
+class MainActivity : ComponentActivity() {
+    private val app get() = application as App
+    private val model by viewModels<MainViewModel> {
+        viewModelFactory { initializer { MainViewModel(app.downloads, RealBackend(app), app.getSharedPreferences("settings", MODE_PRIVATE)) } }
+    }
+    private val updates by viewModels<UpdateViewModel> {
+        viewModelFactory { initializer {
+            val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
+            UpdateViewModel(Updater(app), app.getSharedPreferences("updates", MODE_PRIVATE), version)
+        } }
+    }
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        model.refreshSignIns()
+        if (result.resultCode == RESULT_OK) result.data?.getStringExtra(SignInActivity.RETRY)?.let(model::read)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) receive(intent)
+        val actions = Actions(
+            paste = { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() },
+            copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("SaveIt", it)) },
+            open = ::open,
+            install = ::install,
+            signIn = { site, retry -> signIn.launch(Intent(this, SignInActivity::class.java).putExtra(SignInActivity.SITE, site.name).putExtra(SignInActivity.RETRY, retry)) },
+            started = { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
+        )
+        setContent { SaveItTheme { SaveItApp(model, updates, actions) } }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receive(intent) }
+
+    private fun receive(intent: Intent) {
+        if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)?.let(model::open)
+    }
+
+    private fun open(item: Download): Boolean = try {
+        val type = if (item.choice is saveit.core.Choice.Audio) "audio/*" else "video/*"
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.file), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        true
+    } catch (_: ActivityNotFoundException) { false }
+
+    private fun install(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            updates.installerOpened()
+        } catch (_: ActivityNotFoundException) { updates.installerRefused() }
+    }
+}
+
+private class RealBackend(private val app: App) : Backend {
+    override fun details(url: String) = app.engine.details(url)
+    override fun list(link: PornhubLink): () -> saveit.core.ListPage? = PornhubList(link, app.vault.header(Site.PORNHUB))::more
+    override fun engineVersion() = app.engine.version()
+    override fun updateEngine() = app.engine.update()
+    override fun signedIn(site: Site) = app.vault.signedIn(site)
+    override fun forget(site: Site) = app.vault.forget(site)
+    override fun delete(file: Uri) = app.saver.delete(file)
+}

@@ -1,0 +1,2 @@
+core/src/test/resources/SHA2* -text
+app/src/main/res/raw/* -text

@@ -1,0 +1,14 @@
+name: A site does not work
+description: Update the download engine in Settings first. That repairs most problems.
+body:
+  - type: input
+    id: site
+    attributes: { label: Site, description: "Only the site's name. Do not post private links." }
+    validations: { required: true }
+  - type: textarea
+    id: report
+    attributes: { label: Report, description: "Tap Copy report in the app and paste it here. It holds no links. Read it before you post it." }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: SaveIt version and phone }
