@@ -44,6 +44,8 @@ class Engine(private val context: Context, private val vault: CookieVault) {
         val name = title?.let { Formats.fileName(it).replace("%", "%%") } ?: "%(title).80B [%(id).40B]"
         val options = Formats.options(choice) + headers.flatMap { listOf("--add-headers", "${it.key}:${it.value}") } + listOf(
             "--no-playlist", "--playlist-items", "${part ?: 1}", "--no-mtime", "--newline", "--retries", "5",
+            // Videos in many small pieces: one slow piece does not hold up the rest. More than four gained nothing.
+            "--concurrent-fragments", "4",
             "-o", "${folder.path}/$name.%(ext)s",
         )
         run(url, id, options, { percent -> if (percent >= 0) onProgress(percent / 100) })
