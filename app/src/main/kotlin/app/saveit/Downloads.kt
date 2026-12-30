@@ -27,6 +27,8 @@ data class Download(
     val url: String, val title: String, val choice: Choice, val hidden: Boolean,
     val id: String = UUID.randomUUID().toString(), val status: Status = Status.WAITING, val progress: Float = 0f,
     val failure: Failure? = null, val report: String? = null, val file: String? = null,
+    /** which video of the page at [url] */
+    val part: Int? = null,
 ) {
     val active get() = status == Status.WAITING || status == Status.RUNNING
 }
@@ -110,7 +112,7 @@ class Downloads(
         val json = JSONArray(items.value.map {
             JSONObject().put("id", it.id).put("url", it.url).put("title", it.title).put("hidden", it.hidden).put("status", it.status.name)
                 .put("audio", it.choice is Choice.Audio).put("lines", (it.choice as? Choice.Video)?.lines)
-                .put("failure", it.failure?.name).put("report", it.report).put("file", it.file)
+                .put("failure", it.failure?.name).put("report", it.report).put("file", it.file).put("part", it.part)
         })
         val new = File(history.path + ".new")
         new.writeText(json.toString())
@@ -129,6 +131,7 @@ class Downloads(
                 if (item.getBoolean("audio")) Choice.Audio else Choice.Video(if (item.isNull("lines")) null else item.getInt("lines")),
                 item.getBoolean("hidden"), item.getString("id"), status, if (status == Status.DONE) 1f else 0f,
                 text("failure")?.let { name -> Failure.entries.find { it.name == name } }, text("report"), text("file"),
+                if (item.isNull("part")) null else item.getInt("part"),
             )
         }
     } catch (_: JSONException) { emptyList() }

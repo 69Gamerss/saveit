@@ -15,6 +15,7 @@ On Samsung phones, Auto Blocker has to be off while you install or update.
 
 - **Save:** tap Share on a video in any app and pick SaveIt, or paste a link.
 - **Choose:** video quality, or audio only.
+- **Pages with several videos:** SaveIt lists what it found, and you pick. This also works when you share a web page from your browser.
 - **Pornhub lists:** playlists, model, pornstar, user and channel pages open as a list to choose from.
 - **Hide:** keep a video out of the gallery. Only SaveIt can open it, and uninstalling SaveIt deletes it.
 

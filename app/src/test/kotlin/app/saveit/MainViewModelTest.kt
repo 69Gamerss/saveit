@@ -51,6 +51,25 @@ class MainViewModelTest {
         assertEquals(2, model.downloads.all.value.size)
     }
 
+    @Test fun `page with several videos becomes a list, and each keeps its place`() {
+        backend.found = { url, from -> if (from == 1) Found((1..50).map { ListedVideo(url, "Clip ($it)", it) }, null, true) else Found(listOf(ListedVideo(url, "Clip (51)", 51)), null, false) }
+        model.open("https://example.com/news")
+        assertEquals(50, (model.sheet as Sheet.PickMany).videos.size)
+        model.loadMore()
+        val sheet = model.sheet as Sheet.PickMany
+        assertEquals(51, sheet.videos.size)
+        assertFalse(sheet.more)
+        model.download(sheet.videos.takeLast(2), Choice.Video(null), hidden = false)
+        assertEquals(listOf(50, 51), model.downloads.all.value.map { it.part })
+    }
+
+    @Test fun `page with one embedded video opens that video`() {
+        backend.found = { _, _ -> Found(listOf(ListedVideo("https://player.example.com/7", "B")), null, false) }
+        model.open("https://example.com/news")
+        assertEquals("https://player.example.com/7", (model.sheet as Sheet.Pick).url)
+        assertEquals(listOf("https://player.example.com/7"), backend.asked)
+    }
+
     @Test fun `failure keeps its reason`() {
         backend.details = { throw EngineException(Failure.SIGN_IN, "log in") }
         model.open("https://www.instagram.com/p/1/")

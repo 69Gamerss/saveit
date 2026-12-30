@@ -54,7 +54,7 @@ internal fun SheetContent(sheet: Sheet, model: MainViewModel, actions: Actions) 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         when (shown) {
             is Sheet.Reading -> Reading()
-            is Sheet.Pick -> Pick(shown, model.hideNew) { choice, hidden -> start(listOf(ListedVideo(shown.url, shown.details.title)), choice, hidden) }
+            is Sheet.Pick -> Pick(shown, model.hideNew) { choice, hidden -> start(listOf(ListedVideo(shown.url, shown.details.title, shown.part)), choice, hidden) }
             is Sheet.PickMany -> Many(shown, model, ::start)
             is Sheet.Failed -> Failed(shown, model, actions)
         }
@@ -156,10 +156,10 @@ private fun ColumnScope.Many(sheet: Sheet.PickMany, model: MainViewModel, start:
         }
     }
     val all = picked.size == sheet.videos.size
-    Check(stringResource(R.string.select_all), all, CircleShape, strong = true) { picked = if (it) sheet.videos.map(ListedVideo::url).toSet() else emptySet() }
+    Check(stringResource(R.string.select_all), all, CircleShape, strong = true) { picked = if (it) sheet.videos.map(ListedVideo::key).toSet() else emptySet() }
     LazyColumn(Modifier.weight(1f, fill = false).padding(top = 4.dp).clip(RoundedCornerShape(24.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        itemsIndexed(sheet.videos, { _, it -> it.url }) { index, it ->
-            Check(it.title, it.url in picked, segment(index, sheet.videos.size)) { on -> picked = if (on) picked + it.url else picked - it.url }
+        itemsIndexed(sheet.videos, { _, it -> it.key }) { index, it ->
+            Check(it.title, it.key in picked, segment(index, sheet.videos.size)) { on -> picked = if (on) picked + it.key else picked - it.key }
         }
         if (sheet.more) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
@@ -185,7 +185,7 @@ private fun ColumnScope.Many(sheet: Sheet.PickMany, model: MainViewModel, start:
         }
         HideSwitch(R.string.hide, hidden, Modifier.clip(RoundedCornerShape(24.dp)), explain = false) { hidden = it }
         BigButton(if (picked.isEmpty()) stringResource(R.string.pick_some) else stringResource(R.string.download_count, picked.size), enabled = picked.isNotEmpty(), icon = R.drawable.ic_get.takeIf { picked.isNotEmpty() }) {
-            start(sheet.videos.filter { it.url in picked }, choice, hidden)
+            start(sheet.videos.filter { it.key in picked }, choice, hidden)
         }
     }
 }

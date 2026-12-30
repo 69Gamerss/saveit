@@ -30,7 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -39,10 +39,10 @@ import saveit.core.Failure
 import saveit.core.ListedVideo
 
 /** Writes one picture per state to app/build/screens, for looking at. */
-@RunWith(ParameterizedRobolectricTestRunner::class)
+@RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], application = android.app.Application::class, qualifiers = "w360dp-h780dp-xhdpi")
-class ScreenshotTest(private val look: String) {
+abstract class Screenshots(private val look: String) {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
 
@@ -173,5 +173,20 @@ class ScreenshotTest(private val look: String) {
     }
     @Test fun reading() = sheet("reading", Sheet.Reading("https://a.com"))
 
-    companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}") fun looks() = listOf("light", "dark", "large") }
 }
+
+// One class for each look, because test classes can run side by side and the tests inside one cannot.
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w360dp-h780dp-xhdpi")
+class LightScreenshotTest : Screenshots("light")
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w360dp-h780dp-xhdpi")
+class DarkScreenshotTest : Screenshots("dark")
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w360dp-h780dp-xhdpi")
+class LargeScreenshotTest : Screenshots("large")

@@ -27,7 +27,7 @@ import saveit.core.PornhubLink
 sealed interface Sheet {
     val url: String
     data class Reading(override val url: String) : Sheet
-    data class Pick(override val url: String, val details: VideoDetails, val audio: Boolean = true) : Sheet
+    data class Pick(override val url: String, val details: VideoDetails, val audio: Boolean = true, val part: Int? = null) : Sheet
     data class PickMany(override val url: String, val videos: List<ListedVideo>, val more: Boolean, val loading: Boolean = false, val failure: Failure? = null) : Sheet
     /** @property item the download that failed, or null when the link could not even be read */
     data class Failed(override val url: String, val failure: Failure, val report: String, val item: Download? = null) : Sheet
@@ -44,6 +44,7 @@ sealed interface EngineState {
 /** What the screens need from the app. Tests bring their own. */
 interface Backend {
     fun details(url: String): VideoDetails
+    fun look(url: String, from: Int): Found
     fun list(link: PornhubLink): () -> ListPage?
     fun engineVersion(): String
     fun updateEngine(): String?
@@ -96,12 +97,20 @@ class MainViewModel(
                             Sheet.PickMany(url, page?.videos.orEmpty(), page?.next != null)
                         }
                         is PornhubLink.Video -> Sheet.Pick(url, backend.details(link.url))
-                        null -> Sheet.Pick(url, backend.details(url))
+                        null -> look(url)
                     }
                 } catch (e: Exception) { failed(url, e) }
             }
             sheet = result
         }
+    }
+
+    private fun look(url: String): Sheet {
+        val found = backend.look(url, 1)
+        found.videos.singleOrNull()?.takeIf { !found.more }?.let { return Sheet.Pick(it.url, found.only ?: backend.details(it.url), part = it.part) }
+        var from = 1
+        next = { from += Page.SIZE; backend.look(url, from).let { ListPage(it.videos, if (it.more) url else null) } }
+        return Sheet.PickMany(url, found.videos, found.more)
     }
 
     fun loadMore() {
@@ -113,7 +122,7 @@ class MainViewModel(
             sheet = withContext(io) {
                 try {
                     val page = more()
-                    current.copy(videos = (current.videos + page?.videos.orEmpty()).distinctBy(ListedVideo::url), more = page?.next != null, failure = null)
+                    current.copy(videos = (current.videos + page?.videos.orEmpty()).distinctBy(ListedVideo::key), more = page?.next != null, failure = null)
                 } catch (e: Exception) { current.copy(failure = failed(current.url, e).failure) }
             }
         }
@@ -138,7 +147,7 @@ class MainViewModel(
     fun close() { reading?.cancel(); next = null; sheet = null }
 
     fun download(videos: List<ListedVideo>, choice: Choice, hidden: Boolean) {
-        downloads.add(videos.map { Download(it.url, it.title, choice, hidden) })
+        downloads.add(videos.map { Download(it.url, it.title, choice, hidden, part = it.part) })
         close()
     }
 

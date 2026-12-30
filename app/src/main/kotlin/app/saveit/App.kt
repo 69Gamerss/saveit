@@ -21,8 +21,8 @@ class App : Application() {
             fetcher = { item, folder, cancelled, onProgress ->
                 when (val link = Pornhub.parse(item.url)) {
                     is PornhubLink.Gif -> PornhubGif.download(link, folder, cancelled, onProgress)
-                    is PornhubLink.Video -> engine.download(item.id, link.url, item.choice, folder, onProgress)
-                    else -> engine.download(item.id, item.url, item.choice, folder, onProgress)
+                    is PornhubLink.Video -> engine.download(item.id, link.url, item.part, item.choice, folder, onProgress)
+                    else -> engine.download(item.id, item.url, item.part, item.choice, folder, onProgress)
                 }
             },
             keeper = { file, audio, hide -> saver.save(file, audio, hide).toString() },

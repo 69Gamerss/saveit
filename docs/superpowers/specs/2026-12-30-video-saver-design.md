@@ -7,7 +7,7 @@ Name: SaveIt. Application id: io.github.x69gamerss.saveit. English only. For any
 Save videos from Instagram, Facebook, TikTok, Pornhub and the other sites yt-dlp supports, on Android 10 and later.
 Replaces SealX. Source is public under GPL-3.0. The signing key is never in git.
 
-Out of scope for version 1: scheduled downloads, a built-in player, iPhone, DRM services, playlists outside Pornhub.
+Out of scope for version 1: scheduled downloads, a built-in player, iPhone, DRM services.
 
 ## Pornhub requirement
 
@@ -39,7 +39,8 @@ The screens never call the library directly, only `Engine`, so the library can b
 ## Flow
 
 1. A link arrives by Share or Paste. `core` extracts and normalises it.
-2. The engine reads title, thumbnail, length and formats. The sheet offers the real qualities and "audio only".
+2. A page with several videos becomes a list to pick from, 50 at a time. A page with one video goes on directly.
+   The engine reads title, thumbnail, length and formats. The sheet offers the real qualities and "audio only".
 3. The download enters the queue and runs in the service, in the app's own folder.
 4. The finished file moves to Movies or Music through MediaStore, or to the hidden folder.
 

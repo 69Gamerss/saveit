@@ -60,7 +60,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
-            it.maxParallelForks = 2
+            it.maxParallelForks = 3
             it.systemProperty("roborazzi.test.record", "true")
             // Optional: a folder with the Robolectric Android jars, so tests download nothing.
             providers.gradleProperty("robolectricJars").orNull?.let { jars ->

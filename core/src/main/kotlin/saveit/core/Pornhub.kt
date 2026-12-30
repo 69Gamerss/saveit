@@ -13,7 +13,10 @@ sealed interface PornhubLink {
     data class Profile(val url: String) : PornhubLink
 }
 
-data class ListedVideo(val url: String, val title: String)
+/** @property part which video, when one address holds several */
+data class ListedVideo(val url: String, val title: String, val part: Int? = null) {
+    val key get() = "$url $part"
+}
 
 /** @property next address of the next part, null at the end */
 data class ListPage(val videos: List<ListedVideo>, val next: String?)

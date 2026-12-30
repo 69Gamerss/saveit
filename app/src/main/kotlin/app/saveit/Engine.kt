@@ -11,11 +11,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
-import org.json.JSONException
-import org.json.JSONObject
 import saveit.core.Choice
 import saveit.core.Failure
-import saveit.core.Format
 import saveit.core.Formats
 import saveit.core.ReleaseCheck
 
@@ -30,33 +27,24 @@ class Engine(private val context: Context, private val vault: CookieVault) {
     private val lock = ReentrantReadWriteLock()
 
     fun details(url: String): VideoDetails {
-        val out = run(url, null, listOf("--dump-single-json", "--no-playlist", "--playlist-items", "1"), null)
-        try {
-            val root = JSONObject(out)
-            val video = root.optJSONArray("entries")?.optJSONObject(0) ?: root
-            val formats = video.optJSONArray("formats")
-            return VideoDetails(
-                title = video.text("title") ?: root.text("title") ?: url,
-                thumbnail = video.text("thumbnail"),
-                seconds = video.optDouble("duration").takeIf { it > 0 }?.toInt(),
-                qualities = Formats.qualities((0 until (formats?.length() ?: 0)).map { index ->
-                    val format = formats!!.getJSONObject(index)
-                    Format(format.number("width"), format.number("height"), format.text("vcodec") != "none")
-                }),
-            )
-        } catch (e: JSONException) {
-            throw EngineException(Failure.UNKNOWN, "Unreadable answer: ${e.message?.take(200)}")
-        }
+        val root = Page.parse(run(url, null, listOf("--dump-single-json", "--no-playlist", "--playlist-items", "1"), null))
+        return Page.details(root.optJSONArray("entries")?.optJSONObject(0) ?: root)
     }
 
+    /** Lists what a page holds, [Page.SIZE] videos at a time, without opening every one of them. A broken one does not hide the others. */
+    fun look(url: String, from: Int): Found = Page.found(
+        run(url, null, listOf("--flat-playlist", "--no-playlist", "--playlist-items", "$from:${from + Page.SIZE - 1}"), null, flags = listOf("--dump-json", "--ignore-errors")),
+        url, from,
+    )
+
     /** Downloads into [folder], which has to be empty, and returns the finished file. */
-    fun download(id: String, url: String, choice: Choice, folder: File, onProgress: (Float) -> Unit): File {
+    fun download(id: String, url: String, part: Int?, choice: Choice, folder: File, onProgress: (Float) -> Unit): File {
         folder.mkdirs()
         val options = Formats.options(choice) + listOf(
-            "--no-playlist", "--playlist-items", "1", "--no-mtime", "--newline", "--retries", "5",
+            "--no-playlist", "--playlist-items", "${part ?: 1}", "--no-mtime", "--newline", "--retries", "5",
             "-o", "${folder.path}/%(title).80B [%(id).40B].%(ext)s",
         )
-        run(url, id, options) { percent -> if (percent >= 0) onProgress(percent / 100) }
+        run(url, id, options, { percent -> if (percent >= 0) onProgress(percent / 100) })
         return folder.listFiles().orEmpty().filter { it.extension !in UNFINISHED }.maxByOrNull(File::length)
             ?: throw EngineException(Failure.UNKNOWN, "Finished without a file")
     }
@@ -65,12 +53,14 @@ class Engine(private val context: Context, private val vault: CookieVault) {
 
     fun version(): String = run(null, null, listOf("--version"), null).trim()
 
-    private fun run(url: String?, id: String?, options: List<String>, onProgress: ((Float) -> Unit)?): String = lock.read {
+    private fun run(url: String?, id: String?, options: List<String>, onProgress: ((Float) -> Unit)?, flags: List<String> = emptyList()): String = lock.read {
         val cookies = url?.let(vault::export)
         try {
             YoutubeDL.init(context)
             FFmpeg.init(context)
             val request = YoutubeDLRequest(listOfNotNull(url))
+            // The library itself looks for these two, and sees only options given this way.
+            flags.forEach(request::addOption)
             request.addCommands(options)
             cookies?.let { request.addCommands(listOf("--cookies", it.path)) }
             YoutubeDL.execute(request, id, false) { percent, _, _ -> onProgress?.invoke(percent) }.out
@@ -132,9 +122,6 @@ class Engine(private val context: Context, private val vault: CookieVault) {
         readTimeout = 30_000
         setRequestProperty("User-Agent", "SaveIt")
     }
-
-    private fun JSONObject.text(name: String) = if (isNull(name)) null else optString(name).ifEmpty { null }
-    private fun JSONObject.number(name: String) = if (isNull(name)) null else optInt(name).takeIf { it > 0 }
 
     private companion object {
         const val RELEASES = "https://github.com/yt-dlp/yt-dlp/releases"
