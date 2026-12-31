@@ -1,15 +1,12 @@
 package app.saveit
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -60,8 +57,9 @@ class SignInActivity : ComponentActivity() {
     private val site by lazy { Site.valueOf(intent.getStringExtra(SITE)!!) }
     private var host by mutableStateOf("")
     private var loaded by mutableIntStateOf(0)
+    private var page: WebView? = null
+    private var session = 0
 
-    @SuppressLint("SetJavaScriptEnabled") // The sites' sign-in pages do not work without it.
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -78,22 +76,20 @@ class SignInActivity : ComponentActivity() {
                 Box(Modifier.padding(inner).fillMaxSize().imePadding()) {
                 AndroidView(modifier = Modifier.fillMaxSize(), onRelease = WebView::destroy, factory = { context ->
                     WebView(context).apply {
-                        // Without this the page is told that the screen has no height, and most sign-in pages stay blank.
-                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
+                        forSites()
                         webViewClient = object : WebViewClient() {
                             // Sites try to open their own apps. Only web pages belong here.
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.scheme != "https"
                             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { host = Uri.parse(url).host.orEmpty() }
                             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) { host = Uri.parse(url).host.orEmpty() }
+                            // Without an answer here Android would close the whole app, with its downloads.
+                            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { finish(); return true }
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView, percent: Int) { loaded = percent }
                         }
-                        loadUrl(site.signIn)
+                        page = this
+                        session = WebSession.start(context, site, null) { loadUrl(site.signIn) }
                     }
                 })
                 if (loaded < 100) LinearProgressIndicator({ loaded / 100f }, Modifier.fillMaxWidth())
@@ -103,8 +99,7 @@ class SignInActivity : ComponentActivity() {
     }
 
     private fun keep(): Boolean {
-        val cookies = CookieManager.getInstance().getCookie("https://www.${site.domain}/") ?: return false
-        if (site.proof != null && cookies.split(';').none { it.trim().startsWith("${site.proof}=") }) return false
+        val cookies = WebSession.signIn(site) ?: return false
         (application as App).vault.save(site, cookies)
         setResult(RESULT_OK, Intent().putExtra(RETRY, intent.getStringExtra(RETRY)))
         finish()
@@ -113,8 +108,8 @@ class SignInActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (isFinishing) {
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
+            page?.destroy() // so that it cannot store anything afterwards
+            WebSession.end(applicationContext, session)
         }
         super.onDestroy()
     }

@@ -16,6 +16,7 @@ it is saved, the colour shrinks into the tile at its start. Nothing else in the 
   No site logos: sites get their first letter.
 - **Motion:** the fill, its shrink into the tile, and one short slide between pages. All of it follows the phone's
   "remove animations" setting.
-- **Discreet:** no thumbnails, since others may see the list. Notifications show a count, never titles.
+- **Pictures** appear only while choosing, where a name says nothing. Dark ink under citron marks, so they show on any picture.
+- **Discreet:** no thumbnails in the list of downloads, since others may see it. Notifications show a count, never titles.
 - One main action per view, in ink (citron in the dark). A failed download carries its next step on the card.
 - Targets are at least 48dp. Layouts hold at 1.6x text and 320dp. From 720dp the paste panel stands beside the list.

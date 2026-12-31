@@ -13,8 +13,10 @@ sealed interface PornhubLink {
 }
 
 /** @property part which video, when one address holds several
- * @property photo a picture and no video */
-data class ListedVideo(val url: String, val title: String, val part: Int? = null, val photo: Boolean = false) {
+ * @property photo a picture and no video
+ * @property thumbnail small picture, where the choice is hard without one */
+data class ListedVideo(val url: String, val title: String, val part: Int? = null, val photo: Boolean = false,
+    val thumbnail: String? = null, val seconds: Int? = null) {
     val key get() = "$url $part"
 }
 

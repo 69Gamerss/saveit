@@ -54,10 +54,10 @@ class CookieVault(private val context: Context, private val sealer: Sealer = Key
     private fun file(site: Site) = File(File(context.noBackupFilesDir, "signins").apply { mkdirs() }, site.name)
 
     fun signedIn(site: Site) = file(site).exists()
-    fun save(site: Site, header: String) = file(site).writeBytes(sealer.seal(header.toByteArray()))
-    fun forget(site: Site) { file(site).delete() }
+    @Synchronized fun save(site: Site, header: String) = file(site).writeBytes(sealer.seal(header.toByteArray()))
+    @Synchronized fun forget(site: Site) { file(site).delete() }
 
-    fun header(site: Site): String? = file(site).takeIf(File::exists)?.let {
+    @Synchronized fun header(site: Site): String? = file(site).takeIf(File::exists)?.let {
         try { sealer.open(it.readBytes()).decodeToString() } catch (_: GeneralSecurityException) {
             Log.w("SaveIt", "Sign-in for ${site.label} cannot be read any more")
             it.delete()

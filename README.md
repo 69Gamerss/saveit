@@ -1,6 +1,6 @@
 # SaveIt
 
-An Android app that saves videos from links. Share a post to SaveIt, choose the quality, and it lands in your gallery.
+An Android app that saves videos from links, and photos from Instagram. Share a post to SaveIt, choose the quality, and it lands in your gallery.
 
 It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), which reads many sites, including Instagram, Facebook, TikTok and Pornhub. Sites change often, so no downloader works on every link every day.
 
@@ -16,6 +16,8 @@ On Samsung phones, Auto Blocker has to be off while you install or update.
 - **Save:** tap Share on a video in any app and pick SaveIt, or paste a link.
 - **Choose:** video quality, or audio only.
 - **Pages with several videos:** SaveIt lists what it found, and you pick. This also works when you share a web page from your browser.
+- **Instagram:** stories, highlights, posts and reels, with their photos. You see small pictures and tick what you want.
+- **Check Instagram:** once you are signed in to Instagram, this button on the home screen opens the site inside SaveIt. Open a story, post or reel and tap Save. Watching a story there counts as a normal view.
 - **Pornhub lists:** playlists, model, pornstar, user and channel pages open as a list to choose from.
 - **Hide:** keep a video out of the gallery. Only SaveIt can open it, and uninstalling SaveIt deletes it.
 
@@ -36,6 +38,8 @@ SaveIt has no server, no ads and no tracking. It connects to the site you downlo
 ## What it cannot do
 
 Netflix and other services with copy protection do not work. Neither do removed videos, or videos your account cannot see.
+
+SaveIt does not save view-once pictures or anything else from private messages. The sender chose that they disappear.
 
 Save only what you have the right to save, and follow the rules of the site.
 

@@ -11,9 +11,9 @@ import saveit.core.Instagram
 import saveit.core.Pornhub
 import saveit.core.PornhubLink
 
-class App : Application() {
+open class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val vault by lazy { CookieVault(this) }
+    open val vault by lazy { CookieVault(this) }
     val engine by lazy { Engine(this, vault) }
     val reels by lazy { InstagramReels({ vault.header(Site.INSTAGRAM) }) }
     val saver by lazy { MediaSaver(this) }
@@ -21,18 +21,19 @@ class App : Application() {
         Downloads(
             history = File(noBackupFilesDir, "downloads.json"), work = File(noBackupFilesDir, "work"), scope = scope,
             fetcher = { item, folder, cancelled, onProgress ->
-                val reel = Instagram.parse(item.url)
+                // Without an item it was the engine that read the post.
+                val reel = Instagram.parse(item.url)?.takeIf { it.item != null }
                 if (reel != null) {
                     val found = reels.item(reel)
                     if (cancelled()) throw CancelledException()
                     if (found.details.photo) InstagramReels.photo(found, folder, cancelled, onProgress)
-                    else engine.download(item.id, found.address, null, item.choice, folder, found.details.title, InstagramReels.HEADERS, onProgress)
+                    else engine.download(item.id, found.forEngine(), item.choice, folder, found.details.title, onProgress)
                 } else when (val link = Pornhub.parse(item.url)) {
                     is PornhubLink.Gif -> PornhubGif.download(link, folder, cancelled, onProgress)
                     is PornhubLink.Video -> {
                         val video = PornhubVideo.read(link, vault.header(Site.PORNHUB))
                         if (cancelled()) throw CancelledException()
-                        engine.download(item.id, video.media(item.choice).address, null, item.choice, folder, video.details.title, PornhubVideo.HEADERS, onProgress)
+                        engine.download(item.id, video.media(item.choice).address, null, item.choice, folder, video.details.title, PornhubVideo.HEADERS, onProgress = onProgress)
                     }
                     else -> engine.download(item.id, item.url, item.part, item.choice, folder, onProgress = onProgress)
                 }
@@ -46,5 +47,6 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         vault.deleteLeftovers()
+        WebSession.cleanUp(this)
     }
 }

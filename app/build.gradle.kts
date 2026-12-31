@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.x69gamerss.saveit"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     signingConfigs {
@@ -60,7 +60,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
-            it.maxParallelForks = 3
+            it.maxParallelForks = 5
             it.systemProperty("roborazzi.test.record", "true")
             // Java on a computer silently drops Sec-Fetch headers. Android sends them.
             it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")

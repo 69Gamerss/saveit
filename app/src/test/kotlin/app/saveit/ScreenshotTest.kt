@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -170,6 +171,28 @@ abstract class Screenshots(private val look: String) {
     @Test fun gone() = sheet("gone", Sheet.Failed("https://www.facebook.com/1", Failure.GONE, ""))
     @Test fun photo() = sheet("photo", Sheet.Pick("https://a.com", VideoDetails("harbour.walks story 3", null, null, emptyList(), photo = true)))
     @Test fun mixedList() = sheet("mixed-list", Sheet.PickMany("https://a.com", (1..9).map { ListedVideo("u$it", "harbour.walks Summer $it", photo = it % 3 == 0) }, false))
+    /** Skies in different light, since the marks have to show on bright and dark pictures. */
+    private fun pictures(count: Int) = (1..count).map { number ->
+        val address = "https://a.fbcdn.net/$number.jpg"
+        if (number % 5 != 0) Pictures.keep(address, android.graphics.Bitmap.createBitmap(180, 320, android.graphics.Bitmap.Config.RGB_565).also { bitmap ->
+            val colors = listOf(0xFFF6F3EA to 0xFFE3B778, 0xFF0B1026 to 0xFF31456B, 0xFFBFE3F2 to 0xFF3D7C8F, 0xFFFFFFFF to 0xFFF2F4F7)[number % 4]
+            android.graphics.Canvas(bitmap).drawPaint(android.graphics.Paint().apply {
+                shader = android.graphics.LinearGradient(0f, 0f, 0f, 320f, colors.first.toInt(), colors.second.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            })
+        }.asImageBitmap())
+        ListedVideo("u$number", "harbour.walks Summer $number", photo = number % 3 == 0, thumbnail = address, seconds = if (number % 3 == 0) null else number * 7)
+    }
+    @Test fun pictures() = sheet("pictures", pictures(14).let { Sheet.PickMany("https://a.com", it, false, picked = setOf(it[1].key, it[2].key, it[6].key)) })
+    @Test @Config(qualifiers = "w780dp-h360dp-land-xhdpi") fun picturesOnSide() =
+        sheet("pictures-on-side", pictures(14).let { Sheet.PickMany("https://a.com", it, false, picked = setOf(it[1].key)) })
+    @Test fun fewPictures() = sheet("few-pictures", pictures(3).let { Sheet.PickMany("https://a.com", it.map { one -> one.copy(photo = true) }, false) })
+    @Test fun browseBar() = shoot("browse-bar") { Surface { Column { OnScreen.entries.forEach { BrowseBar(it, {}, {}) } } } }
+    @Test fun browseBroken() = shoot("browse-broken") { Broken {} }
+    @Test fun homeSignedIn() {
+        val m = model(FakeBackend().apply { signed += Site.INSTAGRAM }, folder.root)
+        val u = updates()
+        shoot("home-signed-in") { SaveItApp(m, u, noActions) }
+    }
     @Test fun pickHidden() {
         val m = model(folder = folder.root).apply { changeHideNew(true) }
         shoot("pick-hidden") { Surface { SheetContent(Sheet.Pick("https://a.com", VideoDetails("A walk along the harbour at sunset", null, 61, listOf(2160, 1440, 1080, 720, 480))), m, noActions) } }

@@ -19,7 +19,7 @@ import saveit.core.ReleaseCheck
 class EngineException(val failure: Failure, val report: String) : Exception(failure.name)
 class CancelledException : Exception()
 
-data class VideoDetails(val title: String, val thumbnail: String?, val seconds: Int?, val qualities: List<Int>, val photo: Boolean = false)
+data class VideoDetails(val title: String, val thumbnail: String?, val seconds: Int?, val qualities: List<Int>, val photo: Boolean = false, val silent: Boolean = false)
 
 /** The only place that knows yt-dlp. Every function blocks: call it off the main thread. */
 class Engine(private val context: Context, private val vault: CookieVault) {
@@ -37,12 +37,21 @@ class Engine(private val context: Context, private val vault: CookieVault) {
         url, from,
     )
 
+    /** Downloads what the app itself found out about a video. @param info in the engine's own form */
+    fun download(id: String, info: String, choice: Choice, folder: File, title: String, onProgress: (Float) -> Unit): File {
+        val file = File.createTempFile("session", null, context.cacheDir)
+        try {
+            file.writeText(info)
+            return download(id, null, null, choice, folder, title, onProgress = onProgress, more = listOf("--load-info-json", file.path))
+        } finally { file.delete() }
+    }
+
     /** Downloads into [folder], which has to be empty, and returns the finished file. */
-    fun download(id: String, url: String, part: Int?, choice: Choice, folder: File, title: String? = null, headers: Map<String, String> = emptyMap(), onProgress: (Float) -> Unit): File {
+    fun download(id: String, url: String?, part: Int?, choice: Choice, folder: File, title: String? = null, headers: Map<String, String> = emptyMap(), more: List<String> = emptyList(), onProgress: (Float) -> Unit): File {
         folder.mkdirs()
         // A direct address does not know the title, so it comes from the page.
         val name = title?.let { Formats.fileName(it).replace("%", "%%") } ?: "%(title).80B [%(id).40B]"
-        val options = Formats.options(choice) + headers.flatMap { listOf("--add-headers", "${it.key}:${it.value}") } + listOf(
+        val options = Formats.options(choice) + more + headers.flatMap { listOf("--add-headers", "${it.key}:${it.value}") } + listOf(
             "--no-playlist", "--playlist-items", "${part ?: 1}", "--no-mtime", "--newline", "--retries", "5",
             // Videos in many small pieces: one slow piece does not hold up the rest. More than four gained nothing.
             "--concurrent-fragments", "4",

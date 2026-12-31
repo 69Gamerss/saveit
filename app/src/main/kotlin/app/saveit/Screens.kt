@@ -23,6 +23,7 @@ import saveit.core.Failure
 class Actions(
     val paste: () -> String?, val copy: (String) -> Unit, val open: (Download) -> Boolean, val install: (File) -> Unit,
     val signIn: (Site, String?) -> Unit, val started: () -> Unit,
+    /** Opens Instagram inside the app. */ val browse: () -> Unit = {},
 )
 
 @StringRes fun Failure.text() = when (this) {

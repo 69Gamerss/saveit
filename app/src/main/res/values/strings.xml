@@ -41,6 +41,17 @@
     <string name="lines_hd">HD</string>
     <string name="lines_sd">SD</string>
     <string name="highest_quality">Highest quality</string>
+    <string name="browse">Check Instagram</string>
+    <string name="browse_close">Back to SaveIt</string>
+    <string name="browse_started">Downloading. You can keep browsing.</string>
+    <string name="browse_none">Open the post first, then tap Save.</string>
+    <string name="browse_outside">Links to other sites do not open here.</string>
+    <string name="save_story">Save this story</string>
+    <string name="save_highlight">Save this highlight</string>
+    <string name="save_post">Save this post</string>
+    <string name="save_reel">Save this reel</string>
+    <string name="save_nothing">Open a story, post or reel</string>
+    <string name="video">Video</string>
     <string name="photo">Photo</string>
     <string name="audio">Audio only</string>
     <string name="hide">Hide from gallery</string>

@@ -26,7 +26,7 @@ class FakeBackend : Backend {
     var signed = mutableSetOf<Site>()
     override fun details(url: String): VideoDetails { asked += url; return details.invoke(url) }
     var found: ((String, Int) -> Found)? = null
-    override fun look(url: String, from: Int) = found?.invoke(url, from) ?: Found(listOf(ListedVideo(url, "A")), details(url), false)
+    override fun look(url: String, from: Int, whole: Boolean) = found?.invoke(url, from) ?: Found(listOf(ListedVideo(url, "A")), details(url), false)
     override fun list(link: PornhubLink): () -> ListPage? = { pages.removeFirst()() }
     override fun engineVersion() = "2026.12.12"
     override fun updateEngine() = engine()

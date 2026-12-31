@@ -2,6 +2,8 @@ package app.saveit
 
 import org.junit.Assert.*
 import org.junit.Rule
+import org.robolectric.RuntimeEnvironment
+import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
@@ -69,6 +71,16 @@ class MainViewModelTest {
         model.open("https://www.instagram.com/stories/highlights/9/")
         model.download((model.sheet as Sheet.PickMany).videos, Choice.Audio, hidden = false)
         assertEquals(listOf(Choice.Audio, Choice.Photo), model.downloads.all.value.map { it.choice })
+    }
+
+    @Test fun `while browsing, the story on screen is ticked among the others`() {
+        val all = listOf("1", "2").map { ListedVideo("https://www.instagram.com/stories/someone/$it/", it) }
+        backend.found = { _, _ -> Found(all, null, false) }
+        val browsing = MainViewModel(model.downloads, backend, RuntimeEnvironment.getApplication().getSharedPreferences("s", 0), Dispatchers.Unconfined, browsing = true)
+        browsing.read("https://www.instagram.com/stories/someone/2/")
+        assertEquals(setOf(all[1].key), (browsing.sheet as Sheet.PickMany).picked)
+        model.open("https://www.instagram.com/stories/someone/2/")
+        assertEquals(emptySet<String>(), (model.sheet as Sheet.PickMany).picked)
     }
 
     @Test fun `page with one embedded video opens that video`() {

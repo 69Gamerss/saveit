@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import saveit.core.Choice
 import saveit.core.Failure
+import saveit.core.Instagram
 import saveit.core.Links
 import saveit.core.ListPage
 import saveit.core.ListedVideo
@@ -28,7 +29,8 @@ sealed interface Sheet {
     val url: String
     data class Reading(override val url: String) : Sheet
     data class Pick(override val url: String, val details: VideoDetails, val audio: Boolean = true, val part: Int? = null) : Sheet
-    data class PickMany(override val url: String, val videos: List<ListedVideo>, val more: Boolean, val loading: Boolean = false, val failure: Failure? = null) : Sheet
+    data class PickMany(override val url: String, val videos: List<ListedVideo>, val more: Boolean, val loading: Boolean = false, val failure: Failure? = null,
+        /** keys of what is ticked from the start */ val picked: Set<String> = emptySet()) : Sheet
     /** @property item the download that failed, or null when the link could not even be read */
     data class Failed(override val url: String, val failure: Failure, val report: String, val item: Download? = null) : Sheet
 }
@@ -44,7 +46,7 @@ sealed interface EngineState {
 /** What the screens need from the app. Tests bring their own. */
 interface Backend {
     fun details(url: String): VideoDetails
-    fun look(url: String, from: Int): Found
+    fun look(url: String, from: Int, whole: Boolean): Found
     fun list(link: PornhubLink): () -> ListPage?
     fun engineVersion(): String
     fun updateEngine(): String?
@@ -56,6 +58,7 @@ interface Backend {
 class MainViewModel(
     val downloads: Downloads, private val backend: Backend, private val settings: SharedPreferences,
     private val io: CoroutineDispatcher = Dispatchers.IO, now: Long = System.currentTimeMillis(),
+    /** Shows everything next to the story on screen, with that one ticked. */ private val browsing: Boolean = false,
 ) : ViewModel() {
     var sheet: Sheet? by mutableStateOf(null); private set
     var noLink by mutableStateOf(false); private set
@@ -70,7 +73,7 @@ class MainViewModel(
         refreshSignIns()
         viewModelScope.launch {
             engineVersion = attempt { backend.engineVersion() }
-            if (now - settings.getLong(ENGINE_CHECKED, 0) !in 0 until TimeUnit.DAYS.toMillis(1)) updateEngine(asked = false)
+            if (!browsing && now - settings.getLong(ENGINE_CHECKED, 0) !in 0 until TimeUnit.DAYS.toMillis(1)) updateEngine(asked = false)
         }
     }
 
@@ -106,11 +109,12 @@ class MainViewModel(
     }
 
     private fun look(url: String): Sheet {
-        val found = backend.look(url, 1)
+        val found = backend.look(url, 1, browsing)
         found.videos.singleOrNull()?.takeIf { !found.more }?.let { return Sheet.Pick(it.url, found.only ?: backend.details(it.url), part = it.part) }
         var from = 1
-        next = { from += Page.SIZE; backend.look(url, from).let { ListPage(it.videos, if (it.more) url else null) } }
-        return Sheet.PickMany(url, found.videos, found.more)
+        next = { from += Page.SIZE; backend.look(url, from, browsing).let { ListPage(it.videos, if (it.more) url else null) } }
+        val here = if (browsing) Instagram.parse(url)?.let { link -> link.item?.let(link::only) } else null
+        return Sheet.PickMany(url, found.videos, found.more, picked = found.videos.filter { it.url == here }.map(ListedVideo::key).toSet())
     }
 
     fun loadMore() {

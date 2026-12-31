@@ -3,6 +3,7 @@ package app.saveit
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -149,6 +150,9 @@ private fun LinkField(model: MainViewModel, actions: Actions, link: MutableState
             Glyph(R.drawable.ic_alert, on)
             Text(stringResource(R.string.no_link), color = on, style = MaterialTheme.typography.titleSmall)
         }
+        if (model.signedIn[Site.INSTAGRAM] == true) OutlinedButton(
+            actions.browse, Modifier.fillMaxWidth().heightIn(min = 56.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = on), border = BorderStroke(2.dp, on),
+        ) { Label(stringResource(R.string.browse), R.drawable.ic_browse) }
     }
 }
 
