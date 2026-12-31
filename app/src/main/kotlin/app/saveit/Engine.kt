@@ -19,7 +19,7 @@ import saveit.core.ReleaseCheck
 class EngineException(val failure: Failure, val report: String) : Exception(failure.name)
 class CancelledException : Exception()
 
-data class VideoDetails(val title: String, val thumbnail: String?, val seconds: Int?, val qualities: List<Int>)
+data class VideoDetails(val title: String, val thumbnail: String?, val seconds: Int?, val qualities: List<Int>, val photo: Boolean = false)
 
 /** The only place that knows yt-dlp. Every function blocks: call it off the main thread. */
 class Engine(private val context: Context, private val vault: CookieVault) {

@@ -23,9 +23,10 @@ class App : Application() {
             fetcher = { item, folder, cancelled, onProgress ->
                 val reel = Instagram.parse(item.url)
                 if (reel != null) {
-                    val video = reels.video(reel)
+                    val found = reels.item(reel)
                     if (cancelled()) throw CancelledException()
-                    engine.download(item.id, video.address!!, null, item.choice, folder, video.details.title, InstagramReels.HEADERS, onProgress)
+                    if (found.details.photo) InstagramReels.photo(found, folder, cancelled, onProgress)
+                    else engine.download(item.id, found.address, null, item.choice, folder, found.details.title, InstagramReels.HEADERS, onProgress)
                 } else when (val link = Pornhub.parse(item.url)) {
                     is PornhubLink.Gif -> PornhubGif.download(link, folder, cancelled, onProgress)
                     is PornhubLink.Video -> {
@@ -36,7 +37,7 @@ class App : Application() {
                     else -> engine.download(item.id, item.url, item.part, item.choice, folder, onProgress = onProgress)
                 }
             },
-            keeper = { file, audio, hide -> saver.save(file, audio, hide).toString() },
+            keeper = { file, choice, hide -> saver.save(file, choice, hide).toString() },
             stop = { engine.cancel(it) },
             onStart = { ContextCompat.startForegroundService(this, Intent(this, DownloadService::class.java)) },
         )

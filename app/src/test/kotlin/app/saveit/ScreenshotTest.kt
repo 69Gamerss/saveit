@@ -168,6 +168,8 @@ abstract class Screenshots(private val look: String) {
     @Test fun signIn() = sheet("sign-in-needed", Sheet.Failed("https://www.instagram.com/p/1", Failure.SIGN_IN, ""))
     @Test fun changed() = sheet("site-changed", Sheet.Failed("https://www.facebook.com/1", Failure.SITE_CHANGED, ""))
     @Test fun gone() = sheet("gone", Sheet.Failed("https://www.facebook.com/1", Failure.GONE, ""))
+    @Test fun photo() = sheet("photo", Sheet.Pick("https://a.com", VideoDetails("harbour.walks story 3", null, null, emptyList(), photo = true)))
+    @Test fun mixedList() = sheet("mixed-list", Sheet.PickMany("https://a.com", (1..9).map { ListedVideo("u$it", "harbour.walks Summer $it", photo = it % 3 == 0) }, false))
     @Test fun pickHidden() {
         val m = model(folder = folder.root).apply { changeHideNew(true) }
         shoot("pick-hidden") { Surface { SheetContent(Sheet.Pick("https://a.com", VideoDetails("A walk along the harbour at sunset", null, 61, listOf(2160, 1440, 1080, 720, 480))), m, noActions) } }

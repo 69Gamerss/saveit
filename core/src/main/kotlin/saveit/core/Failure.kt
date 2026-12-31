@@ -1,12 +1,11 @@
 package saveit.core
 
 enum class Failure {
-    SIGN_IN, GONE, BLOCKED, SITE_CHANGED, NO_INTERNET, NO_SPACE, UNSUPPORTED, PHOTO, UNKNOWN;
+    SIGN_IN, GONE, BLOCKED, SITE_CHANGED, NO_INTERNET, NO_SPACE, UNSUPPORTED, UNKNOWN;
 
     companion object {
         // First match wins, so the more certain reasons come first.
         private val SIGNS = listOf(
-            PHOTO to listOf("only a photo"),
             NO_SPACE to listOf("no space left", "errno 28"),
             NO_INTERNET to listOf("failed to resolve", "name resolution", "no address associated", "network is unreachable", "timed out", "connection refused"),
             UNSUPPORTED to listOf("unsupported url", "is not a valid url", "drm protected"),

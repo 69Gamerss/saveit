@@ -64,6 +64,13 @@ class MainViewModelTest {
         assertEquals(listOf(50, 51), model.downloads.all.value.map { it.part })
     }
 
+    @Test fun `photos are saved as photos next to videos`() {
+        backend.found = { url, _ -> Found(listOf(ListedVideo("$url#1", "A"), ListedVideo("$url#2", "B", photo = true)), null, false) }
+        model.open("https://www.instagram.com/stories/highlights/9/")
+        model.download((model.sheet as Sheet.PickMany).videos, Choice.Audio, hidden = false)
+        assertEquals(listOf(Choice.Audio, Choice.Photo), model.downloads.all.value.map { it.choice })
+    }
+
     @Test fun `page with one embedded video opens that video`() {
         backend.found = { _, _ -> Found(listOf(ListedVideo("https://player.example.com/7", "B")), null, false) }
         model.open("https://example.com/news")

@@ -36,12 +36,22 @@ class DownloadsTest {
     @Test fun `finished download is kept, cleaned up and remembered`() {
         val downloads = downloads { _, into, _, progress -> into.mkdirs(); progress(0.5f); File(into, "a.mp4").apply { writeText("x") } }
         downloads.add(listOf(item))
-        assertEquals("kept:x:false:true", downloads.settled().single().file)
+        assertEquals("kept:x:Video(lines=720):true", downloads.settled().single().file)
         Thread.sleep(200)
         assertTrue(File(folder.root, "work").listFiles().isNullOrEmpty())
         val again = downloads { _, _, _, _ -> error("not called") }.all.value.single()
         assertEquals(Status.DONE to Choice.Video(720), again.status to again.choice)
         assertTrue(again.hidden)
+    }
+
+    @Test fun `a photo stays a photo after a restart, whatever was chosen for the videos`() {
+        val downloads = downloads { _, into, _, _ -> into.mkdirs(); File(into, "a.jpg").apply { writeText("ok") } }
+        downloads.add(listOf(item.copy(choice = Choice.Photo)))
+        downloads.settled()
+        Thread.sleep(200)
+        assertEquals(Choice.Photo, downloads { _, _, _, _ -> error("not called") }.all.value.single().choice)
+        assertEquals("image/jpeg", MediaSaver.type(File("a.jpg"), Choice.Photo))
+        assertEquals("image/*", MediaSaver.any(Choice.Photo))
     }
 
     @Test fun `failure keeps its reason and retry works`() {

@@ -60,8 +60,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(item: Download): Boolean = try {
-        val type = if (item.choice is saveit.core.Choice.Audio) "audio/*" else "video/*"
-        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.file), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.file), MediaSaver.any(item.choice)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         true
     } catch (_: ActivityNotFoundException) { false }
 

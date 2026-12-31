@@ -6,6 +6,8 @@ sealed interface Choice {
     /** @property lines the shorter side, as in "1080p"; null for the best there is */
     data class Video(val lines: Int?) : Choice
     data object Audio : Choice
+    /** A picture has one form only, so there is nothing to choose. */
+    data object Photo : Choice
 }
 
 object Formats {
@@ -33,5 +35,6 @@ object Formats {
             "--merge-output-format", "mp4",
         )
         Choice.Audio -> listOf("-f", "ba/b", "-x", "--audio-format", "m4a")
+        Choice.Photo -> throw IllegalArgumentException("The engine reads no photos")
     }
 }

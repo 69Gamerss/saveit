@@ -1,5 +1,6 @@
 package app.saveit
 
+import java.io.File
 import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONException
@@ -11,8 +12,8 @@ import saveit.core.InstagramLink
 import saveit.core.Instagram
 import saveit.core.ListedVideo
 
-/** @property address of the file, null for a photo */
-data class ReelItem(val id: String, val address: String?, val details: VideoDetails)
+/** @property address of the file */
+data class ReelItem(val id: String, val address: String, val details: VideoDetails)
 
 /** Reads stories and highlights. The site calls both a reel. */
 class InstagramReels(
@@ -26,14 +27,11 @@ class InstagramReels(
 
     fun found(link: InstagramLink): Found {
         val items = items(link)
-        val videos = items.filter { it.address != null }
-        if (videos.isEmpty()) throw EngineException(Failure.PHOTO, "Only a photo")
-        return Found(videos.map { ListedVideo(link.only(it.id), it.details.title) }, videos.singleOrNull()?.details, more = false)
+        return Found(items.map { ListedVideo(link.only(it.id), it.details.title, photo = it.details.photo) }, items.singleOrNull()?.details, more = false)
     }
 
-    /** One video, for its download. */
-    fun video(link: InstagramLink): ReelItem =
-        items(link).firstOrNull { it.address != null } ?: throw EngineException(Failure.PHOTO, "Only a photo")
+    /** One photo or video, for its download. */
+    fun item(link: InstagramLink): ReelItem = items(link).first()
 
     private fun items(link: InstagramLink): List<ReelItem> {
         val all = read(link)
@@ -87,6 +85,14 @@ class InstagramReels(
         )
         val HEADERS = mapOf("Referer" to "https://www.instagram.com/")
 
+        fun photo(item: ReelItem, folder: File, cancelled: () -> Boolean, onProgress: (Float) -> Unit): File {
+            val type = item.address.substringBefore('?').substringAfterLast('.').lowercase().takeIf { it in setOf("jpg", "webp", "heic", "png") } ?: "jpg"
+            val file = File(folder.apply { mkdirs() }, "${Formats.fileName(item.details.title)}.$type")
+            // Without the sign-in: the picture server needs none.
+            Visit(null, site = Site.INSTAGRAM).save(item.address, HEADERS.getValue("Referer"), file, cancelled, onProgress)
+            return file
+        }
+
         private fun inPage(html: String, link: InstagramLink): JSONObject? = DATA.findAll(html).map { it.groupValues[1] }
             .filter { "\"items\"" in it && "\"pk\"" in it }
             .firstNotNullOfOrNull { try { find(JSONObject(it), link) } catch (_: JSONException) { null } }
@@ -110,18 +116,20 @@ class InstagramReels(
         private fun items(reel: JSONObject, link: InstagramLink): List<ReelItem> {
             val owner = reel.optJSONObject("user")?.optString("username").orEmpty().ifEmpty { (link as? InstagramLink.Story)?.user ?: "Instagram" }
             val name = if (link is InstagramLink.Story || reel.isNull("title")) "story" else reel.optString("title").ifEmpty { "highlight" }
-            return reel.getJSONArray("items").objects().mapIndexed { index, item ->
-                val versions = item.optJSONArray("video_versions").objects()
-                val best = versions.filter { Instagram.isVideoServer(it.optString("url")) }.maxByOrNull { it.optInt("width") }
-                val size = best?.takeIf { it.optInt("width") > 0 } ?: item
+            fun best(files: JSONArray?) = files.objects().filter { Instagram.isVideoServer(it.optString("url")) }.maxByOrNull { it.optInt("width") }
+            return reel.getJSONArray("items").objects().mapIndexedNotNull { index, item ->
+                val moving = item.optJSONArray("video_versions").objects().isNotEmpty()
+                val video = best(item.optJSONArray("video_versions"))
+                val picture = best(item.optJSONObject("image_versions2")?.optJSONArray("candidates"))
+                // The still of a video that cannot be read is not what the user asked for.
+                val file = (if (moving) video else picture) ?: return@mapIndexedNotNull null
+                val size = file.takeIf { it.optInt("width") > 0 } ?: item
                 val prefix = if (size === item) "original_" else ""
-                ReelItem(item.optString("pk"), best?.optString("url"), VideoDetails(
-                    "$owner $name ${index + 1}",
-                    item.optJSONObject("image_versions2")?.optJSONArray("candidates")?.optJSONObject(0)?.optString("url")?.takeIf(Instagram::isVideoServer),
-                    item.optDouble("video_duration").takeIf { it > 0 }?.toInt(),
-                    Formats.qualities(listOf(Format(size.optInt("${prefix}width"), size.optInt("${prefix}height")))),
+                ReelItem(item.optString("pk"), file.optString("url"), VideoDetails(
+                    "$owner $name ${index + 1}", picture?.optString("url"), item.optDouble("video_duration").takeIf { it > 0 }?.toInt(),
+                    if (moving) Formats.qualities(listOf(Format(size.optInt("${prefix}width"), size.optInt("${prefix}height")))) else emptyList(), photo = !moving,
                 ))
-            }
+            }.ifEmpty { throw EngineException(Failure.SITE_CHANGED, "Unable to extract: story without files") }
         }
 
         private fun JSONArray?.objects() = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }

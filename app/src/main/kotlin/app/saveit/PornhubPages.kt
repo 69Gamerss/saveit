@@ -49,21 +49,7 @@ object PornhubGif {
         val visit = Visit(null)
         val address = Pornhub.gifFile(link, visit.page(link.url)) ?: throw EngineException(Failure.SITE_CHANGED, "No GIF file in page")
         val file = File(folder.apply { mkdirs() }, "Pornhub GIF ${link.id}.mp4")
-        val answer = visit.open(address, referrer = link.url)
-        val size = answer.contentLengthLong
-        answer.inputStream.use { input -> file.outputStream().use { output ->
-            val buffer = ByteArray(64 * 1024)
-            var done = 0L
-            while (true) {
-                if (cancelled()) throw CancelledException()
-                val read = input.read(buffer)
-                if (read < 0) break
-                output.write(buffer, 0, read)
-                done += read
-                if (size > 0) onProgress(done.toFloat() / size)
-            }
-            if (size > 0 && done != size) throw IOException("Got $done of $size bytes")
-        } }
+        visit.save(address, link.url, file, cancelled, onProgress)
         return file
     }
 }
@@ -81,6 +67,24 @@ internal class Visit(signIn: String?, private val pause: Long = 3000, private va
     }
 
     fun page(address: String, headers: Map<String, String> = emptyMap()): String = open(address, headers = headers).inputStream.use { it.readBytes().decodeToString() }
+
+    fun save(address: String, referrer: String, file: File, cancelled: () -> Boolean, onProgress: (Float) -> Unit) {
+        val answer = open(address, referrer)
+        val size = answer.contentLengthLong
+        answer.inputStream.use { input -> file.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            var done = 0L
+            while (true) {
+                if (cancelled()) throw CancelledException()
+                val read = input.read(buffer)
+                if (read < 0) break
+                output.write(buffer, 0, read)
+                done += read
+                if (size > 0) onProgress(done.toFloat() / size)
+            }
+            if (size > 0 && done != size) throw IOException("Got $done of $size bytes")
+        } }
+    }
 
     fun open(address: String, referrer: String? = null, headers: Map<String, String> = emptyMap()): HttpURLConnection {
         var current = address

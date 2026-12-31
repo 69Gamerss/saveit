@@ -147,7 +147,7 @@ class MainViewModel(
     fun close() { reading?.cancel(); next = null; sheet = null }
 
     fun download(videos: List<ListedVideo>, choice: Choice, hidden: Boolean) {
-        downloads.add(videos.map { Download(it.url, it.title, choice, hidden, part = it.part) })
+        downloads.add(videos.map { Download(it.url, it.title, if (it.photo) Choice.Photo else choice, hidden, part = it.part) })
         close()
     }
 

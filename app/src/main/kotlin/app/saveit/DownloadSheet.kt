@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -54,7 +55,7 @@ internal fun SheetContent(sheet: Sheet, model: MainViewModel, actions: Actions) 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         when (shown) {
             is Sheet.Reading -> Reading()
-            is Sheet.Pick -> Pick(shown, model.hideNew) { choice, hidden -> start(listOf(ListedVideo(shown.url, shown.details.title, shown.part)), choice, hidden) }
+            is Sheet.Pick -> Pick(shown, model.hideNew) { choice, hidden -> start(listOf(ListedVideo(shown.url, shown.details.title, shown.part, shown.details.photo)), choice, hidden) }
             is Sheet.PickMany -> Many(shown, model, ::start)
             is Sheet.Failed -> Failed(shown, model, actions)
         }
@@ -72,7 +73,7 @@ private fun Reading() = Column(Modifier.navigationBarsPadding().padding(bottom =
 
 @Composable
 private fun ColumnScope.Pick(sheet: Sheet.Pick, hide: Boolean, onStart: (Choice, Boolean) -> Unit) {
-    var choice by remember { mutableStateOf<Choice>(Choice.Video(null)) }
+    var choice by remember { mutableStateOf(if (sheet.details.photo) Choice.Photo else Choice.Video(null)) }
     var hidden by remember { mutableStateOf(hide) }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
@@ -82,13 +83,14 @@ private fun ColumnScope.Pick(sheet: Sheet.Pick, hide: Boolean, onStart: (Choice,
         Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
             @Composable fun Wide(it: Choice, title: Int, text: String?) = Option(choice == it, format(it, hidden), RoundedCornerShape(24.dp), { choice = it }, Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                    Glyph(if (it is Choice.Audio) R.drawable.ic_audio else R.drawable.ic_video)
+                    Glyph(when (it) { is Choice.Video -> R.drawable.ic_video; Choice.Audio -> R.drawable.ic_audio; Choice.Photo -> R.drawable.ic_photo })
                     Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     text?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                 }
             }
             val qualities = sheet.details.qualities
-            Wide(Choice.Video(null), R.string.best, qualities.maxOrNull()?.let { stringResource(R.string.lines, it) })
+            if (sheet.details.photo) Wide(Choice.Photo, R.string.photo, null)
+            else Wide(Choice.Video(null), R.string.best, qualities.maxOrNull()?.let { stringResource(R.string.lines, it) })
             if (qualities.isNotEmpty()) BoxWithConstraints {
                 val tight = maxWidth / LocalDensity.current.fontScale < 280.dp
                 val columns = when { tight -> 2; qualities.size <= 4 -> qualities.size; qualities.size <= 6 -> 3; else -> 4 }
@@ -106,7 +108,7 @@ private fun ColumnScope.Pick(sheet: Sheet.Pick, hide: Boolean, onStart: (Choice,
                     } }
                 }
             }
-            if (sheet.audio) Wide(Choice.Audio, R.string.audio, null)
+            if (sheet.audio && !sheet.details.photo) Wide(Choice.Audio, R.string.audio, null)
         }
         HideSwitch(R.string.hide, hidden, Modifier.padding(top = 4.dp).clip(RoundedCornerShape(24.dp))) { hidden = it }
     }
@@ -144,7 +146,7 @@ private fun ColumnScope.Many(sheet: Sheet.PickMany, model: MainViewModel, start:
         return
     }
     val video = LocalFormats.current.video
-    @Composable fun Check(label: String, on: Boolean, shape: Shape, strong: Boolean = false, change: (Boolean) -> Unit) {
+    @Composable fun Check(label: String, on: Boolean, shape: Shape, strong: Boolean = false, photo: Boolean = false, change: (Boolean) -> Unit) {
         val fill by animateColorAsState(if (on && !strong) video.wash else MaterialTheme.colorScheme.surfaceContainerLowest, tween(150), label = "check")
         Row(
             Modifier.fillMaxWidth().clip(shape).background(if (strong) MaterialTheme.colorScheme.surfaceContainerLow else fill).toggleable(on, role = Role.Checkbox, onValueChange = change)
@@ -152,14 +154,15 @@ private fun ColumnScope.Many(sheet: Sheet.PickMany, model: MainViewModel, start:
             Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
         ) {
             Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary, checkmarkColor = MaterialTheme.colorScheme.onPrimary))
-            Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = if (strong) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
+            Text(label, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = if (strong) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge)
+            if (photo) Icon(painterResource(R.drawable.ic_photo), stringResource(R.string.photo), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     val all = picked.size == sheet.videos.size
     Check(stringResource(R.string.select_all), all, CircleShape, strong = true) { picked = if (it) sheet.videos.map(ListedVideo::key).toSet() else emptySet() }
     LazyColumn(Modifier.weight(1f, fill = false).padding(top = 4.dp).clip(RoundedCornerShape(24.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         itemsIndexed(sheet.videos, { _, it -> it.key }) { index, it ->
-            Check(it.title, it.key in picked, segment(index, sheet.videos.size)) { on -> picked = if (on) picked + it.key else picked - it.key }
+            Check(it.title, it.key in picked, segment(index, sheet.videos.size), photo = it.photo) { on -> picked = if (on) picked + it.key else picked - it.key }
         }
         if (sheet.more) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
@@ -172,16 +175,18 @@ private fun ColumnScope.Many(sheet: Sheet.PickMany, model: MainViewModel, start:
     // Each video has its own qualities, so these are upper limits.
     val choices = listOf(Choice.Video(null), Choice.Video(1080), Choice.Video(720), Choice.Video(480), Choice.Audio)
     Column(Modifier.padding(top = 14.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+        if (!sheet.videos.all(ListedVideo::photo)) {
         Text(stringResource(R.string.highest_quality), Modifier.padding(horizontal = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         FlowRow(Modifier.padding(top = 8.dp).selectableGroup(), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
             choices.forEach {
                 Option(choice == it, format(it, hidden), CircleShape, { choice = it }) {
                     Text(when (it) {
                         is Choice.Video -> it.lines?.let { lines -> stringResource(R.string.lines, lines) } ?: stringResource(R.string.best)
-                        Choice.Audio -> stringResource(R.string.audio)
+                        else -> stringResource(R.string.audio)
                     }, Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
+        }
         }
         HideSwitch(R.string.hide, hidden, Modifier.clip(RoundedCornerShape(24.dp)), explain = false) { hidden = it }
         BigButton(if (picked.isEmpty()) stringResource(R.string.pick_some) else stringResource(R.string.download_count, picked.size), enabled = picked.isNotEmpty(), icon = R.drawable.ic_get.takeIf { picked.isNotEmpty() }) {
@@ -200,7 +205,7 @@ private fun ColumnScope.Failed(sheet: Sheet.Failed, model: MainViewModel, action
         Text(stringResource(sheet.failure.text()), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive }, style = MaterialTheme.typography.titleLarge)
     }
     val site = Site.of(sheet.url)
-    val again = sheet.failure != Failure.GONE && sheet.failure != Failure.UNSUPPORTED && sheet.failure != Failure.PHOTO
+    val again = sheet.failure != Failure.GONE && sheet.failure != Failure.UNSUPPORTED
     var main = true // The first button is the one most likely to help.
     @Composable fun Step(text: Int, enabled: Boolean = true, onClick: () -> Unit) {
         if (main) BigButton(stringResource(text), enabled = enabled, onClick = onClick) else QuietButton(stringResource(text), enabled = enabled, onClick = onClick)

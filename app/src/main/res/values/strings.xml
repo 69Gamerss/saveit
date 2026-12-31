@@ -41,12 +41,13 @@
     <string name="lines_hd">HD</string>
     <string name="lines_sd">SD</string>
     <string name="highest_quality">Highest quality</string>
+    <string name="photo">Photo</string>
     <string name="audio">Audio only</string>
     <string name="hide">Hide from gallery</string>
     <string name="hide_text">Only SaveIt can show it. Uninstalling SaveIt deletes it.</string>
     <string name="download">Download</string>
     <string name="download_count">Download %1$d</string>
-    <string name="pick_some">Choose videos to download</string>
+    <string name="pick_some">Choose what to download</string>
     <string name="select_all">Select all shown</string>
     <string name="load_more">Load more</string>
     <string name="empty_list">No public videos found here.</string>
@@ -87,6 +88,5 @@
     <string name="fail_internet">No connection to the site. Check your internet, then try again.</string>
     <string name="fail_space">The phone is out of space. Free some, then try again.</string>
     <string name="fail_unsupported">SaveIt found no video it can download here.</string>
-    <string name="fail_photo">There are only photos here. SaveIt saves videos.</string>
     <string name="fail_unknown">Something went wrong. Try again, or copy the report.</string>
 </resources>

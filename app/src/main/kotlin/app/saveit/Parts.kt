@@ -116,7 +116,7 @@ fun format(choice: Choice, hidden: Boolean): Format {
     val colors = LocalFormats.current
     val audio = choice is Choice.Audio
     return Format(
-        if (hidden) R.drawable.ic_hidden else if (audio) R.drawable.ic_audio else R.drawable.ic_video,
+        if (hidden) R.drawable.ic_hidden else if (audio) R.drawable.ic_audio else if (choice is Choice.Photo) R.drawable.ic_photo else R.drawable.ic_video,
         if (hidden) colors.hidden else if (audio) colors.audio else colors.video, audio,
     )
 }
