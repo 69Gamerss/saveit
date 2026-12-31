@@ -200,7 +200,7 @@ private fun ColumnScope.Failed(sheet: Sheet.Failed, model: MainViewModel, action
         Text(stringResource(sheet.failure.text()), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive }, style = MaterialTheme.typography.titleLarge)
     }
     val site = Site.of(sheet.url)
-    val again = sheet.failure != Failure.GONE && sheet.failure != Failure.UNSUPPORTED
+    val again = sheet.failure != Failure.GONE && sheet.failure != Failure.UNSUPPORTED && sheet.failure != Failure.PHOTO
     var main = true // The first button is the one most likely to help.
     @Composable fun Step(text: Int, enabled: Boolean = true, onClick: () -> Unit) {
         if (main) BigButton(stringResource(text), enabled = enabled, onClick = onClick) else QuietButton(stringResource(text), enabled = enabled, onClick = onClick)

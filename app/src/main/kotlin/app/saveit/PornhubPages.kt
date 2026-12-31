@@ -69,7 +69,7 @@ object PornhubGif {
 }
 
 /** One visit to the site. Follows redirects itself, so that cookies are checked against every host on the way. */
-internal class Visit(signIn: String?, private val pause: Long = 3000, private val connect: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }) {
+internal class Visit(signIn: String?, private val pause: Long = 3000, private val site: Site = Site.PORNHUB, private val connect: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }) {
     private val cookies = linkedMapOf<String, String>()
     var arrived = ""; private set
 
@@ -80,20 +80,21 @@ internal class Visit(signIn: String?, private val pause: Long = 3000, private va
         if ('=' in pair) cookies[pair.substringBefore('=')] = pair.substringAfter('=')
     }
 
-    fun page(address: String): String = open(address).inputStream.use { it.readBytes().decodeToString() }
+    fun page(address: String, headers: Map<String, String> = emptyMap()): String = open(address, headers = headers).inputStream.use { it.readBytes().decodeToString() }
 
-    fun open(address: String, referrer: String? = null): HttpURLConnection {
+    fun open(address: String, referrer: String? = null, headers: Map<String, String> = emptyMap()): HttpURLConnection {
         var current = address
         var patient = true
         repeat(MOST_REDIRECTS) {
             if (!current.startsWith("https://")) throw IOException("Not a secure address")
-            val own = Site.of(current) == Site.PORNHUB
+            val own = Site.of(current) == site
             val connection = connect(current)
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
             // The phone version of these pages leaves out the list.
             connection.setRequestProperty("User-Agent", COMPUTER)
+            headers.forEach(connection::setRequestProperty)
             referrer?.let { connection.setRequestProperty("Referer", it) }
             if (own && cookies.isNotEmpty()) {
                 connection.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })

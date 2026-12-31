@@ -33,6 +33,7 @@ class Actions(
     Failure.NO_INTERNET -> R.string.fail_internet
     Failure.NO_SPACE -> R.string.fail_space
     Failure.UNSUPPORTED -> R.string.fail_unsupported
+    Failure.PHOTO -> R.string.fail_photo
     Failure.UNKNOWN -> R.string.fail_unknown
 }
 

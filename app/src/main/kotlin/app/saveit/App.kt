@@ -7,6 +7,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import saveit.core.Instagram
 import saveit.core.Pornhub
 import saveit.core.PornhubLink
 
@@ -14,12 +15,18 @@ class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val vault by lazy { CookieVault(this) }
     val engine by lazy { Engine(this, vault) }
+    val reels by lazy { InstagramReels({ vault.header(Site.INSTAGRAM) }) }
     val saver by lazy { MediaSaver(this) }
     val downloads by lazy {
         Downloads(
             history = File(noBackupFilesDir, "downloads.json"), work = File(noBackupFilesDir, "work"), scope = scope,
             fetcher = { item, folder, cancelled, onProgress ->
-                when (val link = Pornhub.parse(item.url)) {
+                val reel = Instagram.parse(item.url)
+                if (reel != null) {
+                    val video = reels.video(reel)
+                    if (cancelled()) throw CancelledException()
+                    engine.download(item.id, video.address!!, null, item.choice, folder, video.details.title, InstagramReels.HEADERS, onProgress)
+                } else when (val link = Pornhub.parse(item.url)) {
                     is PornhubLink.Gif -> PornhubGif.download(link, folder, cancelled, onProgress)
                     is PornhubLink.Video -> {
                         val video = PornhubVideo.read(link, vault.header(Site.PORNHUB))

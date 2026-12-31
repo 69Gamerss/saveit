@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.x69gamerss.saveit"
         minSdk = 29
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     signingConfigs {
@@ -62,6 +62,8 @@ android {
             it.maxHeapSize = "2g"
             it.maxParallelForks = 3
             it.systemProperty("roborazzi.test.record", "true")
+            // Java on a computer silently drops Sec-Fetch headers. Android sends them.
+            it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
             // Optional: a folder with the Robolectric Android jars, so tests download nothing.
             providers.gradleProperty("robolectricJars").orNull?.let { jars ->
                 it.systemProperty("robolectric.offline", "true")
