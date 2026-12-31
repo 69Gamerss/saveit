@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -15,6 +17,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -37,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +59,7 @@ import kotlinx.coroutines.launch
 class SignInActivity : ComponentActivity() {
     private val site by lazy { Site.valueOf(intent.getStringExtra(SITE)!!) }
     private var host by mutableStateOf("")
+    private var loaded by mutableIntStateOf(0)
 
     @SuppressLint("SetJavaScriptEnabled") // The sites' sign-in pages do not work without it.
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,8 +75,11 @@ class SignInActivity : ComponentActivity() {
                 topBar = { SignInBar(host, ::finish) { if (!keep()) scope.launch { messages.showSnackbar(missing) } } },
                 snackbarHost = { SnackbarHost(messages) },
             ) { inner ->
-                AndroidView(modifier = Modifier.padding(inner).fillMaxSize().imePadding(), onRelease = WebView::destroy, factory = { context ->
+                Box(Modifier.padding(inner).fillMaxSize().imePadding()) {
+                AndroidView(modifier = Modifier.fillMaxSize(), onRelease = WebView::destroy, factory = { context ->
                     WebView(context).apply {
+                        // Without this the page is told that the screen has no height, and most sign-in pages stay blank.
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
@@ -81,9 +90,14 @@ class SignInActivity : ComponentActivity() {
                             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { host = Uri.parse(url).host.orEmpty() }
                             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) { host = Uri.parse(url).host.orEmpty() }
                         }
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView, percent: Int) { loaded = percent }
+                        }
                         loadUrl(site.signIn)
                     }
                 })
+                if (loaded < 100) LinearProgressIndicator({ loaded / 100f }, Modifier.fillMaxWidth())
+                }
             }
         } }
     }
