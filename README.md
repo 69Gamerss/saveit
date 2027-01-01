@@ -9,7 +9,7 @@ It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), which reads many sites, incl
 1. Get the APK from [Releases](../../releases/latest). Take `arm64-v8a`. Only old phones need `armeabi-v7a`. Android 10 or newer.
 2. Open it on your phone and allow the install when asked.
 
-On Samsung phones, Auto Blocker has to be off while you install or update.
+On Samsung phones, Auto Blocker has to be off while you install or update. Turn it on again afterwards. When an update is waiting, SaveIt's settings have a button that opens the phone's security settings, where Auto Blocker is.
 
 ## Use
 

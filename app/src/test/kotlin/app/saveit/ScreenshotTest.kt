@@ -151,14 +151,17 @@ abstract class Screenshots(private val look: String) {
         shoot("settings", before = ::openSettings) { SaveItApp(m, u, noActions) }
     }
 
-    @Test fun settingsUpdates() {
+    @Test fun settingsUpdates() = waitingUpdate("settings-updates", noActions)
+    @Test fun settingsSamsung() = waitingUpdate("settings-samsung", Actions({ null }, {}, { true }, {}, { _, _ -> }, {}, autoBlocker = {}))
+
+    private fun waitingUpdate(name: String, actions: Actions) {
         val m = model(folder = folder.root)
         RuntimeEnvironment.getApplication().getSharedPreferences("u", android.content.Context.MODE_PRIVATE).edit().putString("latest", "1.1").putLong("checked", System.currentTimeMillis()).commit()
         val u = updates()
-        shoot("settings-updates", before = {
+        shoot(name, before = {
             openSettings(); compose.mainClock.autoAdvance = true
             repeat(3) { compose.onNode(hasScrollAction()).performTouchInput { swipeUp() } }
-        }) { SaveItApp(m, u, noActions) }
+        }) { SaveItApp(m, u, actions) }
     }
 
     @Test fun signInBar() = shoot("sign-in-bar") { Surface { Column { SignInBar("www.instagram.com", {}, {}); SignInBar("login.a-very-long-name-that-does-not-fit.accounts.example.com", {}, {}) } } }

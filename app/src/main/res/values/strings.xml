@@ -90,6 +90,8 @@
     <string name="update_untrusted">The downloaded file is not a genuine SaveIt update. It was deleted.</string>
     <string name="update_download_failed">The update could not be downloaded. Try again.</string>
     <string name="update_not_opened">Android did not open the installer. Allow SaveIt to install apps, then try again.</string>
+    <string name="blocker">Auto Blocker</string>
+    <string name="blocker_text">Blocks app updates while it is on. Open security settings, turn it off, install, then turn it on again.</string>
     <string name="update_engine">Update engine</string>
     <string name="copy_report">Copy report</string>
     <string name="fail_sign_in">This post needs you to sign in.</string>

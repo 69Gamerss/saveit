@@ -24,6 +24,7 @@ class Actions(
     val paste: () -> String?, val copy: (String) -> Unit, val open: (Download) -> Boolean, val install: (File) -> Unit,
     val signIn: (Site, String?) -> Unit, val started: () -> Unit,
     /** Opens Instagram inside the app. */ val browse: () -> Unit = {},
+    /** Opens the settings page that has Samsung's Auto Blocker. Null on phones without one. */ val autoBlocker: (() -> Unit)? = null,
 )
 
 @StringRes fun Failure.text() = when (this) {

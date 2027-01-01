@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,6 +65,8 @@ class MainActivity : ComponentActivity() {
             signIn = { site, retry -> signIn.launch(Intent(this, SignInActivity::class.java).putExtra(SignInActivity.SITE, site.name).putExtra(SignInActivity.RETRY, retry)) },
             started = { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
             browse = ::openInstagram,
+            // Samsung added it with its version of Android 14.
+            autoBlocker = ::openSecurity.takeIf { Build.VERSION.SDK_INT >= 34 && Build.MANUFACTURER.equals("samsung", ignoreCase = true) },
         )
         setContent { SaveItTheme { SaveItApp(model, updates, actions) } }
     }
@@ -87,6 +90,11 @@ class MainActivity : ComponentActivity() {
             updates.installerOpened()
         } catch (_: ActivityNotFoundException) { updates.installerRefused() }
     }
+
+    // Samsung documents no way to open Auto Blocker itself, so this stops one tap before it.
+    private fun openSecurity() = try {
+        startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+    } catch (_: ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
 
     companion object { const val LINK = "link" }
 }

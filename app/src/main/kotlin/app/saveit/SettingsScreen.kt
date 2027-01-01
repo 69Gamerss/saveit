@@ -56,7 +56,10 @@ internal fun SettingsScreen(model: MainViewModel, updates: UpdateViewModel, acti
 
                 GroupTitle(stringResource(R.string.updates))
                 val state = updates.state
-                Segment(0, 2) {
+                val waiting = state is UpdateState.Available || state is UpdateState.Downloading || state is UpdateState.Downloaded || state is UpdateState.Failed
+                val autoBlocker = actions.autoBlocker.takeIf { waiting }
+                val rows = if (autoBlocker == null) 2 else 3
+                Segment(0, rows) {
                     Setting(
                         stringResource(R.string.app_version, updates.installed), appText(state), Modifier.arriving(updates),
                         problem = state is UpdateState.Failed || state == UpdateState.CheckFailed,
@@ -67,7 +70,10 @@ internal fun SettingsScreen(model: MainViewModel, updates: UpdateViewModel, acti
                         else -> SmallButton(stringResource(R.string.check), onClick = updates::check)
                     } }
                 }
-                Segment(1, 2) {
+                autoBlocker?.let { open ->
+                    Segment(1, rows) { Setting(stringResource(R.string.blocker), stringResource(R.string.blocker_text)) { SmallButton(stringResource(R.string.open_file), onClick = open) } }
+                }
+                Segment(rows - 1, rows) {
                     Setting(
                         stringResource(R.string.engine_version, model.engineVersion.orEmpty()), engineText(model.engine) ?: stringResource(R.string.engine_text),
                         problem = model.engine == EngineState.Failed,
