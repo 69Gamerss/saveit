@@ -150,7 +150,7 @@ private fun LinkField(model: MainViewModel, actions: Actions, link: MutableState
             Glyph(R.drawable.ic_alert, on)
             Text(stringResource(R.string.no_link), color = on, style = MaterialTheme.typography.titleSmall)
         }
-        if (model.signedIn[Site.INSTAGRAM] == true) OutlinedButton(
+        OutlinedButton(
             actions.browse, Modifier.fillMaxWidth().heightIn(min = 56.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = on), border = BorderStroke(2.dp, on),
         ) { Label(stringResource(R.string.browse), R.drawable.ic_browse) }
     }

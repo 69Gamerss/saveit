@@ -44,14 +44,15 @@ class MainActivity : ComponentActivity() {
 
     private val browse = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         model.refreshSignIns()
-        if (result.resultCode == BrowseActivity.SIGN_IN) signInToBrowse.launch(Intent(this, SignInActivity::class.java).putExtra(SignInActivity.SITE, Site.INSTAGRAM.name))
+        if (result.resultCode == BrowseActivity.SIGN_IN) signInFirst()
     }
     private val signInToBrowse: ActivityResultLauncher<Intent> = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         model.refreshSignIns()
         if (result.resultCode == RESULT_OK) openInstagram()
     }
 
-    private fun openInstagram() = browse.launch(Intent(this, BrowseActivity::class.java))
+    private fun openInstagram() = if (model.signedIn[Site.INSTAGRAM] == true) browse.launch(Intent(this, BrowseActivity::class.java)) else signInFirst()
+    private fun signInFirst() = signInToBrowse.launch(Intent(this, SignInActivity::class.java).putExtra(SignInActivity.SITE, Site.INSTAGRAM.name))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -105,7 +106,7 @@ internal class RealBackend(private val app: App) : Backend {
         else -> app.engine.details(url)
     }
     override fun look(url: String, from: Int, whole: Boolean): Found {
-        val link = Instagram.parse(url) ?: return app.engine.look(url, from)
+        val link = Instagram.parse(url) ?: Instagram.stories(url) ?: return app.engine.look(url, from)
         return try { app.reels.found(link, whole) } catch (e: EngineException) {
             // The engine knows other ways to a post, though not to its photos.
             if (link !is InstagramLink.Post || e.failure == Failure.GONE) throw e

@@ -27,15 +27,16 @@ data class ReelItem(val id: String, val files: List<MediaFile>, val details: Vid
 
 /** Reads stories, highlights and posts. yt-dlp fails on stories, does not know the shared form of highlights, and leaves out photos. */
 class InstagramReels(
-    private val signIn: () -> String?, private val now: () -> Long = System::currentTimeMillis,
+    private val signIn: () -> String?, private val now: () -> Long = System::currentTimeMillis, private val pause: (Long) -> Unit = { Thread.sleep(it) },
     private val visit: (String?) -> (String, Map<String, String>) -> Pair<String, String> = { cookies ->
         Visit(cookies, site = Site.INSTAGRAM).let { visit -> { address, headers -> visit.page(address, headers) to visit.arrived } }
     },
 ) {
     private class Read(val session: String?, val time: Long, val items: List<ReelItem>)
     private val reads = object : LinkedHashMap<String, Read>() {
-        override fun removeEldestEntry(eldest: Map.Entry<String, Read>) = size > 8
+        override fun removeEldestEntry(eldest: Map.Entry<String, Read>) = size > 60
     }
+    private var visited: Long? = null
 
     /** @param whole also what stands next to the one item that the link names */
     fun found(link: InstagramLink, whole: Boolean = false): Found {
@@ -63,6 +64,9 @@ class InstagramReels(
     }
 
     private fun load(link: InstagramLink, cookies: String?): List<ReelItem> {
+        // Many posts can be chosen at once. Nobody opens them that fast by hand.
+        visited?.let { it + GAP - now() }?.takeIf { it in 1..GAP }?.let(pause)
+        visited = now()
         val ask = visit(cookies)
         val (html, arrived) = ask(link.page, PAGE)
         inPage(html, link)?.let { return items(it, link) }
@@ -88,6 +92,7 @@ class InstagramReels(
 
     companion object {
         private const val KEEP = 10 * 60 * 1000L
+        private const val GAP = 1500L
         private const val API = "https://www.instagram.com/api/v1"
         private val DATA = Regex("""<script type="application/json"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
         private val OWNER = Regex(""""reel_ids_arr"\s*:\s*\["(\d+)"""")

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import saveit.core.Choice
 import saveit.core.Failure
+import saveit.core.Instagram
 import saveit.core.ListedVideo
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -236,9 +237,9 @@ private fun ColumnScope.Many(sheet: Sheet.PickMany, model: MainViewModel, start:
 private fun Picture(item: ListedVideo, on: Boolean, change: (Boolean) -> Unit) {
     val ink = LocalFormats.current.video
     val shape = RoundedCornerShape(16.dp)
-    val icon = if (item.photo) R.drawable.ic_photo else R.drawable.ic_video
+    val (icon, kind) = when { item.photo -> R.drawable.ic_photo to R.string.photo; item.post -> R.drawable.ic_post to R.string.post; else -> R.drawable.ic_video to R.string.video }
     val time = item.seconds?.takeIf { !item.photo }?.let(::length)
-    val name = listOfNotNull(item.title, stringResource(if (item.photo) R.string.photo else R.string.video), time).joinToString()
+    val name = listOfNotNull(item.title, stringResource(kind), time).joinToString()
     val picture by produceState(item.thumbnail?.let(Pictures::ready), item.thumbnail) { if (value == null) value = item.thumbnail?.let { Pictures.load(it) } }
     val edge by animateColorAsState(if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHigh, tween(150), label = "edge")
     Box(
@@ -267,7 +268,8 @@ private fun ColumnScope.Failed(sheet: Sheet.Failed, model: MainViewModel, action
     val colors = MaterialTheme.colorScheme
     Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Tile(R.drawable.ic_alert, colors.errorContainer, colors.onErrorContainer)
-        Text(stringResource(sheet.failure.text()), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive }, style = MaterialTheme.typography.titleLarge)
+        val noStory = sheet.failure == Failure.GONE && Instagram.stories(sheet.url) != null
+        Text(stringResource(if (noStory) R.string.no_story else sheet.failure.text()), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive }, style = MaterialTheme.typography.titleLarge)
     }
     val site = Site.of(sheet.url)
     val again = sheet.failure != Failure.GONE && sheet.failure != Failure.UNSUPPORTED

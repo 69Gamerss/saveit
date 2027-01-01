@@ -27,9 +27,10 @@ class DownloadsTest {
     @get:Rule val folder = TemporaryFolder()
     private val item = Download("https://a.com/1", "One", Choice.Video(720), hidden = true)
 
-    private fun downloads(fetcher: Fetcher) = Downloads(
+    private fun downloads(opener: Opener = Opener { null }, fetcher: Fetcher) = Downloads(
         File(folder.root, "history.json"), File(folder.root, "work"), fetcher,
         { file, audio, hide -> "kept:${file.readText()}:$audio:$hide" }, CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        opener = opener,
     )
     private fun Downloads.settled() = runBlocking { withTimeout(10_000) { all.first { list -> list.none(Download::active) } } }
 
@@ -52,6 +53,47 @@ class DownloadsTest {
         assertEquals(Choice.Photo, downloads { _, _, _, _ -> error("not called") }.all.value.single().choice)
         assertEquals("image/jpeg", MediaSaver.type(File("a.jpg"), Choice.Photo))
         assertEquals("image/*", MediaSaver.any(Choice.Photo))
+    }
+
+    private val inside = listOf(Download("https://a.com/1#1", "One 1", Choice.Photo, true), Download("https://a.com/1#2", "One 2", Choice.Video(720), true))
+
+    @Test fun `a link that holds several files makes room for them`() {
+        val fetched = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val other = Download("https://a.com/2", "Two", Choice.Audio, false)
+        val downloads = downloads({ if (it.url == item.url) ({ inside }) else null }) { it, into, _, _ -> fetched += it.url; into.mkdirs(); File(into, "a").apply { writeText("x") } }
+        downloads.add(listOf(item, other))
+        val done = downloads.settled()
+        assertEquals(listOf("One 1", "One 2", "Two"), done.map { it.title })
+        assertTrue(done.all { it.status == Status.DONE })
+        assertEquals(setOf("https://a.com/1#1", "https://a.com/1#2", "https://a.com/2"), fetched.toSet())
+    }
+
+    @Test fun `a link that shows nothing inside is fetched itself`() {
+        val downloads = downloads({ { emptyList() } }) { _, into, _, _ -> into.mkdirs(); File(into, "a").apply { writeText("x") } }
+        downloads.add(listOf(item))
+        assertEquals(item.id to Status.DONE, downloads.settled().single().let { it.id to it.status })
+    }
+
+    @Test fun `a link that cannot be opened says why, and can be tried again`() {
+        var gone = true
+        val downloads = downloads({ if (it.url == item.url) ({ if (gone) throw EngineException(Failure.GONE, "gone") else inside }) else null }) { _, into, _, _ -> into.mkdirs(); File(into, "a").apply { writeText("x") } }
+        downloads.add(listOf(item))
+        val failed = downloads.settled().single()
+        assertEquals(Failure.GONE, failed.failure)
+        gone = false
+        downloads.retry(failed.id)
+        assertEquals(listOf(Status.DONE, Status.DONE), downloads.settled().map { it.status })
+    }
+
+    @Test fun `cancelled while it opens, nothing of it is fetched`() {
+        val open = java.util.concurrent.CountDownLatch(1)
+        val downloads = downloads({ { open.await(); inside } }) { _, _, _, _ -> error("not called") }
+        downloads.add(listOf(item))
+        runBlocking { withTimeout(10_000) { downloads.all.first { it.single().status == Status.RUNNING } } }
+        downloads.cancel(item.id)
+        open.countDown()
+        Thread.sleep(300)
+        assertEquals(Status.CANCELLED, downloads.all.value.single().status)
     }
 
     @Test fun `failure keeps its reason and retry works`() {

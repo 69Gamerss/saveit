@@ -58,16 +58,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONTokener
 import saveit.core.Instagram
 import saveit.core.InstagramLink
+import saveit.core.ListedVideo
 
 /** What the save button would act on. Messages are left alone on purpose. */
 enum class OnScreen(@param:StringRes val label: Int) {
     STORY(R.string.save_story), HIGHLIGHT(R.string.save_highlight), POST(R.string.save_post), REEL(R.string.save_reel),
     /** Posts below each other. Their addresses are in the page, not in the address bar. */
     FEED(R.string.save_post),
+    /** Small pictures side by side, as in a search or on a profile. */
+    GRID(R.string.save_grid),
     NOTHING(R.string.save_nothing);
 
     companion object {
@@ -75,8 +79,9 @@ enum class OnScreen(@param:StringRes val label: Int) {
             is InstagramLink.Story -> STORY
             is InstagramLink.Highlight -> HIGHLIGHT
             is InstagramLink.Post -> if ("/reel" in address) REEL else POST
-            null -> if (Instagram.isSite(address) && Uri.parse(address).path.orEmpty() in setOf("", "/")) FEED else NOTHING
+            null -> if (!Instagram.isSite(address)) NOTHING else when (Uri.parse(address).pathSegments.firstOrNull()) { null -> FEED; in NO_POSTS -> NOTHING; else -> GRID }
         }
+        private val NO_POSTS = setOf("direct", "accounts", "stories", "reels")
     }
 }
 
@@ -158,11 +163,15 @@ class BrowseActivity : ComponentActivity() {
     }
 
     private fun save() {
-        if (OnScreen.of(address) != OnScreen.FEED) return model.read(address)
-        page?.evaluateJavascript(POST_ON_SCREEN) { answer ->
-            val link = try { JSONTokener(answer.orEmpty()).nextValue() as? String } catch (_: JSONException) { null }
-            // The page wrote this, so it only counts if it is a post on the site.
-            if (link != null && Instagram.parse(link) is InstagramLink.Post) model.read(link) else say(R.string.browse_none)
+        val at = address
+        when (OnScreen.of(at)) {
+            OnScreen.FEED -> page?.evaluateJavascript(POST_ON_SCREEN) { answer ->
+                val link = value(answer) as? String
+                // The page wrote this, so it only counts if it is a post on the site.
+                if (link != null && Instagram.parse(link) is InstagramLink.Post) model.read(link) else say(R.string.browse_none)
+            }
+            OnScreen.GRID -> page?.evaluateJavascript(POSTS_ON_PAGE) { answer -> posts(answer).let { if (it.isEmpty()) say(R.string.browse_empty) else model.choose(at, it) } }
+            else -> model.read(at)
         }
     }
 
@@ -208,6 +217,30 @@ class BrowseActivity : ComponentActivity() {
             var link = post && Array.from(post.querySelectorAll('a[href]')).find(function (it) { return /\/(p|reels?|tv)\/(?!audio\/)[\w-]{5,}/.test(it.pathname); });
             return link ? link.href : null;
         })()"""
+        /** From the top of the screen down. The page keeps only what is near the screen. */
+        internal const val POSTS_ON_PAGE = """(function () {
+            var found = {};
+            Array.from(document.querySelectorAll('a[href]')).forEach(function (it) {
+                var place = it.getBoundingClientRect(), picture = it.querySelector('img');
+                if (!picture || !place.width || place.bottom <= 0 || found[it.pathname] || !/\/(p|reels?|tv)\/(?!audio\/)[\w-]{5,}/.test(it.pathname)) return;
+                found[it.pathname] = { link: it.href, picture: picture.currentSrc || picture.src, text: picture.alt };
+            });
+            return Object.keys(found).map(function (it) { return found[it]; });
+        })()"""
+        private const val MOST = 60
+
+        private fun value(answer: String?): Any? = try { JSONTokener(answer.orEmpty()).nextValue() } catch (_: JSONException) { null }
+
+        /** The page wrote this, so only posts on the site and pictures from its own servers count. */
+        internal fun posts(answer: String?): List<ListedVideo> {
+            val list = value(answer) as? JSONArray ?: return emptyList()
+            return (0 until list.length()).asSequence().mapNotNull(list::optJSONObject).mapNotNull { entry ->
+                val link = entry.optString("link")
+                val post = Instagram.parse(link) as? InstagramLink.Post ?: return@mapNotNull null
+                val title = entry.optString("text").lineSequence().first().trim().take(50).ifEmpty { "Instagram" }
+                ListedVideo(post.page, title, thumbnail = entry.optString("picture").takeIf(Instagram::isMediaServer), post = OnScreen.of(link) != OnScreen.REEL)
+            }.distinctBy(ListedVideo::key).take(MOST).toList()
+        }
     }
 }
 

@@ -17,7 +17,8 @@ On Samsung phones, Auto Blocker has to be off while you install or update. Turn 
 - **Choose:** video quality, or audio only.
 - **Pages with several videos:** SaveIt lists what it found, and you pick. This also works when you share a web page from your browser.
 - **Instagram:** stories, highlights, posts and reels, with their photos. You see small pictures and tick what you want.
-- **Check Instagram:** once you are signed in to Instagram, this button on the home screen opens the site inside SaveIt. Open a story, post or reel and tap Save. Watching a story there counts as a normal view.
+- **Check Instagram:** this button on the home screen opens the site inside SaveIt, after you sign in. Open a story, post or reel and tap Save. In a search, in Explore or on a profile, tap "Choose from this page" and tick the pictures you want. Watching a story there counts as a normal view.
+- **Stories without a share button:** share the person's profile to SaveIt instead. It lists their stories of the moment.
 - **Pornhub lists:** playlists, model, pornstar, user and channel pages open as a list to choose from.
 - **Hide:** keep a video out of the gallery. Only SaveIt can open it, and uninstalling SaveIt deletes it.
 

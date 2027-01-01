@@ -121,6 +121,19 @@ class BrowseTest {
         assertNull(store.getCookie("https://www.instagram.com/"))
     }
 
+    @Test fun `takes only posts and the site's own pictures from a page`() {
+        fun entry(link: String, picture: String = "https://a.cdninstagram.com/1.jpg", text: String = "Cats\\nmore") = """{"link":"$link","picture":"$picture","text":"$text"}"""
+        val found = BrowseActivity.posts("[" + listOf(
+            entry("https://www.instagram.com/p/AAAAA/?utm_source=x"), entry("https://www.instagram.com/someone/reel/BBBBB/", text = ""), entry("https://www.instagram.com/p/AAAAA/"),
+            entry("https://www.instagram.com/p/CCCCC/", "https://evil.net/1.jpg"), entry("https://evil.net/p/DDDDD/"), entry("https://www.instagram.com/stories/someone/1/"), "7",
+        ).joinToString() + "]")
+        assertEquals(listOf("AAAAA", "BBBBB", "CCCCC").map { "https://www.instagram.com/p/$it/" }, found.map { it.url })
+        assertEquals(listOf("Cats" to true, "Instagram" to false, "Cats" to true), found.map { it.title to it.post })
+        assertEquals(listOf("https://a.cdninstagram.com/1.jpg", "https://a.cdninstagram.com/1.jpg", null), found.map { it.thumbnail })
+        listOf(null, "null", "", "{", "\"text\"", "[]").forEach { assertTrue("$it", BrowseActivity.posts(it).isEmpty()) }
+        assertEquals(60, BrowseActivity.posts((1..90).joinToString(prefix = "[", postfix = "]") { entry("https://www.instagram.com/p/AAAA$it/") }).size)
+    }
+
     @Test fun `knows what is on screen`() {
         fun on(path: String) = OnScreen.of("https://www.instagram.com/$path")
         assertEquals(OnScreen.STORY, on("stories/some.one/123/"))
@@ -129,7 +142,8 @@ class BrowseTest {
         assertEquals(OnScreen.REEL, on("reels/ABCDEFG/"))
         assertEquals(OnScreen.FEED, on(""))
         assertEquals(OnScreen.FEED, on("?variant=following"))
-        listOf("some.one/", "direct/inbox/", "direct/t/12345678/", "explore/", "accounts/edit/").forEach { assertEquals(it, OnScreen.NOTHING, on(it)) }
+        listOf("some.one/", "explore/", "explore/search/keyword/?q=cats", "popular/cats/", "some.one/saved/all-posts/").forEach { assertEquals(it, OnScreen.GRID, on(it)) }
+        listOf("direct/inbox/", "direct/t/12345678/", "accounts/edit/", "stories/", "reels/").forEach { assertEquals(it, OnScreen.NOTHING, on(it)) }
         assertEquals(OnScreen.NOTHING, OnScreen.of("https://example.com/"))
     }
 }

@@ -46,6 +46,7 @@ object Instagram {
     private val CODE = Regex("""[A-Za-z0-9_-]{5,60}""")
     private val POSTS = setOf("p", "reel", "reels", "tv")
     private val SHARED = Regex("""highlight:(\d{1,30})""")
+    private val NOT_PEOPLE = POSTS + setOf("about", "accounts", "api", "developer", "direct", "explore", "graphql", "legal", "popular", "s", "stories", "web")
 
     fun parse(link: String): InstagramLink? {
         val uri = try { URI(link) } catch (_: URISyntaxException) { return null }
@@ -62,6 +63,13 @@ object Instagram {
             name in POSTS -> path.getOrNull(2)?.let { post(it, item) }
             else -> null
         }
+    }
+
+    /** Stories can often not be shared, but the person can. Apart from [parse], since a profile is more than its stories. */
+    fun stories(profile: String): InstagramLink.Story? {
+        if (!isSite(profile)) return null
+        val name = URI(profile).path.orEmpty().split('/').filter(String::isNotEmpty).singleOrNull() ?: return null
+        return name.takeIf { NAME.matches(it) && it.lowercase() !in NOT_PEOPLE }?.let { InstagramLink.Story(it, null) }
     }
 
     // "reels/audio" is a page about a song.

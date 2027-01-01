@@ -11,7 +11,7 @@
     <string name="empty_open">Open a video in any app</string>
     <string name="empty_share">Tap Share</string>
     <string name="empty_pick">Pick SaveIt</string>
-    <string name="empty_paste">Or copy its link and tap Paste.</string>
+    <string name="empty_paste">Or copy its link and tap Paste. For stories, tap Check Instagram.</string>
     <string name="earlier">Earlier</string>
     <string name="starting">Starting</string>
     <string name="open_file">Open</string>
@@ -45,14 +45,17 @@
     <string name="browse_close">Back to SaveIt</string>
     <string name="browse_started">Downloading. You can keep browsing.</string>
     <string name="browse_none">Open the post first, then tap Save.</string>
+    <string name="browse_empty">No posts found here. Scroll down, or open one.</string>
     <string name="browse_outside">Links to other sites do not open here.</string>
     <string name="save_story">Save this story</string>
     <string name="save_highlight">Save this highlight</string>
     <string name="save_post">Save this post</string>
     <string name="save_reel">Save this reel</string>
+    <string name="save_grid">Choose from this page</string>
     <string name="save_nothing">Open a story, post or reel</string>
     <string name="video">Video</string>
     <string name="photo">Photo</string>
+    <string name="post">Post</string>
     <string name="audio">Audio only</string>
     <string name="hide">Hide from gallery</string>
     <string name="hide_text">Only SaveIt can show it. Uninstalling SaveIt deletes it.</string>
@@ -96,6 +99,7 @@
     <string name="copy_report">Copy report</string>
     <string name="fail_sign_in">This post needs you to sign in.</string>
     <string name="fail_gone">This video was removed or disabled by the site.</string>
+    <string name="no_story">No story to save here right now. For posts, open Check Instagram.</string>
     <string name="fail_blocked">The site blocks this network or country.</string>
     <string name="fail_changed">The site changed. Update the download engine, then try again.</string>
     <string name="fail_internet">No connection to the site. Check your internet, then try again.</string>

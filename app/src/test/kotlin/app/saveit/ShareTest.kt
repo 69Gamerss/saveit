@@ -44,6 +44,21 @@ class ShareTest {
         assertNull(shadowOf(shared(Intent(Intent.ACTION_VIEW).putExtra(Intent.EXTRA_TEXT, "https://a.com"))).nextStartedActivity)
     }
 
+    @Test fun `check Instagram is always there, and asks for the sign-in first`() {
+        app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putLong("engine checked", System.currentTimeMillis()).commit()
+        app.getSharedPreferences("updates", Context.MODE_PRIVATE).edit().putLong("checked", System.currentTimeMillis()).commit()
+        fun opened(): Intent {
+            val screen = Robolectric.buildActivity(MainActivity::class.java).setup()
+            compose.onNodeWithText("Check Instagram").performClick()
+            return shadowOf(screen.get()).nextStartedActivity.also { screen.pause().stop().destroy() }
+        }
+        val signIn = opened()
+        assertEquals(SignInActivity::class.java.name, signIn.component?.className)
+        assertEquals(Site.INSTAGRAM.name, signIn.getStringExtra(SignInActivity.SITE))
+        (app as App).vault.save(Site.INSTAGRAM, "sessionid=abc")
+        assertEquals(BrowseActivity::class.java.name, opened().component?.className)
+    }
+
     @Test fun `the main screen reads the link it is given, first and later`() {
         // Both daily checks count as done, so nothing goes out to the internet.
         app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putLong("engine checked", System.currentTimeMillis()).commit()

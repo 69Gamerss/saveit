@@ -33,6 +33,12 @@ class InstagramTest {
         assertEquals(emptyList<MediaFile>(), Manifest.files(""))
     }
 
+    @Test fun `a shared profile leads to the stories of that person`() {
+        listOf("some.one_1", "some.one_1/?igsh=abc&utm_source=qr").forEach { assertEquals(it, InstagramLink.Story("some.one_1", null), Instagram.stories("https://www.instagram.com/$it")) }
+        listOf("", "explore/", "Explore", "direct/", "reels/", "p/", "some.one/reels/", "stories/some.one/", "a b").forEach { assertNull(it, Instagram.stories("https://www.instagram.com/$it")) }
+        listOf("https://instagram.com.evil.net/someone", "https://www.facebook.com/someone", "not a link").forEach { assertNull(it, Instagram.stories(it)) }
+    }
+
     @Test fun `leaves everything else alone`() = listOf(
         "https://www.instagram.com/reels/audio/123456/", "https://www.instagram.com/someone/", "https://www.instagram.com/someone/reels/", "https://www.instagram.com/explore/tags/reel/", "https://www.instagram.com/", "https://www.instagram.com/s/!!!",
         "https://www.instagram.com/s/aGVsbG8=", "https://www.instagram.com/stories/", "https://instagram.com.evil.net/stories/a/1", "https://www.facebook.com/stories/1/",

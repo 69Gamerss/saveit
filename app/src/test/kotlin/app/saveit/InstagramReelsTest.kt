@@ -24,8 +24,9 @@ class InstagramReelsTest {
 
     private val asked = mutableListOf<String>()
     private var time = 0L
+    private val pauses = mutableListOf<Long>()
     private fun reels(cookies: String? = "sessionid=1", arrived: String? = null, answer: (String) -> String) =
-        InstagramReels({ cookies }, { time }) { { address, _ -> asked += address; answer(address) to (arrived ?: address) } }
+        InstagramReels({ cookies }, { time }, { pauses += it }) { { address, _ -> asked += address; answer(address) to (arrived ?: address) } }
     private fun failure(block: () -> Unit) = assertThrows(EngineException::class.java) { block() }.also { assertEquals(it.failure, Failure.of(it.report)) }.failure
 
     @Test fun `lists everything in a highlight and reads it once for all downloads`() {
@@ -43,6 +44,19 @@ class InstagramReelsTest {
         time += 11 * 60 * 1000
         reels.item(Instagram.parse(found.videos[1].url)!!)
         assertEquals(2, asked.size)
+    }
+
+    @Test fun `leaves time between two visits`() {
+        val reels = reels { page("""{"code":"${it.trimEnd('/').takeLast(5)}","pk":"9",${photo(1).drop(1)}""") }
+        reels.found(InstagramLink.Post("AAAAA", null))
+        reels.found(InstagramLink.Post("AAAAA", null))
+        assertEquals(emptyList<Long>(), pauses)
+        time += 400
+        reels.found(InstagramLink.Post("BBBBB", null))
+        time += 5000
+        reels.found(InstagramLink.Post("CCCCC", null))
+        assertEquals(listOf(1100L), pauses)
+        assertEquals(3, asked.size)
     }
 
     @Test fun `takes only the story that was asked for`() {

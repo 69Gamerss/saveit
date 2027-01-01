@@ -117,6 +117,13 @@ class MainViewModel(
         return Sheet.PickMany(url, found.videos, found.more, picked = found.videos.filter { it.url == here }.map(ListedVideo::key).toSet())
     }
 
+    /** Lets the user choose from what a page already shows. */
+    fun choose(url: String, videos: List<ListedVideo>) {
+        reading?.cancel()
+        next = null
+        sheet = Sheet.PickMany(url, videos, more = false)
+    }
+
     fun loadMore() {
         val current = sheet as? Sheet.PickMany ?: return
         val more = next ?: return

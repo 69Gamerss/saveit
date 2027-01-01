@@ -191,11 +191,8 @@ abstract class Screenshots(private val look: String) {
     @Test fun fewPictures() = sheet("few-pictures", pictures(3).let { Sheet.PickMany("https://a.com", it.map { one -> one.copy(photo = true) }, false) })
     @Test fun browseBar() = shoot("browse-bar") { Surface { Column { OnScreen.entries.forEach { BrowseBar(it, {}, {}) } } } }
     @Test fun browseBroken() = shoot("browse-broken") { Broken {} }
-    @Test fun homeSignedIn() {
-        val m = model(FakeBackend().apply { signed += Site.INSTAGRAM }, folder.root)
-        val u = updates()
-        shoot("home-signed-in") { SaveItApp(m, u, noActions) }
-    }
+    @Test fun grid() = sheet("grid", pictures(14).mapIndexed { index, it -> it.copy(photo = false, seconds = null, post = index % 4 != 0) }.let { Sheet.PickMany("https://www.instagram.com/explore/", it, false, picked = setOf(it[1].key, it[5].key)) })
+    @Test fun noStory() = sheet("no-story", Sheet.Failed("https://www.instagram.com/someone/?igsh=1", Failure.GONE, ""))
     @Test fun pickHidden() {
         val m = model(folder = folder.root).apply { changeHideNew(true) }
         shoot("pick-hidden") { Surface { SheetContent(Sheet.Pick("https://a.com", VideoDetails("A walk along the harbour at sunset", null, 61, listOf(2160, 1440, 1080, 720, 480))), m, noActions) } }
